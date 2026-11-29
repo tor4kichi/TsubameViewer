@@ -42,9 +42,7 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
         OpenViewerItemWithSecondaryWindow.Command = Ioc.Default.GetService<OpenViewerWithSecondaryWindowCommand>();
         SetThumbnailImageMenuItem.Command = Ioc.Default.GetService<ChangeStorageItemThumbnailImageCommand>();
         ResetThumbnailImageMenuItem.Command = Ioc.Default.GetService<ResetThumbnailImageCommand>();
-        RemoveFromAccessListMenuItem.Command = new RegisterItemRemoveFromAccessListCommand(
-            Ioc.Default.GetRequiredService<SourceStorageItemsRepository>(),
-            Ioc.Default.GetRequiredService<TsubameViewer.Contracts.Services.IMessageDialogService>());
+        RemoveFromAccessListMenuItem.Command = Ioc.Default.GetService<RegisterItemRemoveFromAccessListCommand>();
         SelectedItems_AddFavariteImageMenuItem.Command = Ioc.Default.GetService<FavoriteToggleCommand>();
         SaveImageMenuItem.Command = Ioc.Default.GetService<SaveImageCommand>();
         SaveArchiveDirectoryMenuItem.Command = Ioc.Default.GetService<SaveArchiveDirectoryToArchiveCommand>();
