@@ -29,6 +29,8 @@ PurchaseAddon_PurchasedThanksMessage = ご支援頂きありがとうござい�
 
 #### PrimaryWindowCoreLayout
 AddNewFolder = フォルダを追加
+AddFolderToAppMenu = アプリのメニューに登録
+FolderAddedToAppMenu = {0} はアプリのメニューに登録されています
 DropFoldersConfirmTitle = ドロップしたフォルダをアプリのメニューに登録しますか？
 DropFoldersOpenOnce = 今だけ開く
 DropFoldersRegisterAndOpen = 登録して開く

@@ -11,6 +11,7 @@ public class IgnoreStorageItemEntry
 {
     [BsonId]
     public string Path { get; set; }
+    public string Token { get; set; }
 }
 
 public class IgnoreStorageItemRepository : Infrastructure.LiteDBServiceBase<IgnoreStorageItemEntry>

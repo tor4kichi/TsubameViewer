@@ -41,6 +41,7 @@ public sealed partial class AppShellViewModel
 {
     readonly IMessenger _messenger;
     readonly FolderContainerTypeManager _folderContainerTypeManager;
+    readonly DispatcherQueue _dispatcherQueue;
 
     public List<object> HeaderMenuItems { get; }
     public ObservableCollection<object> MenuItems { get;  }
@@ -61,6 +62,7 @@ public sealed partial class AppShellViewModel
         )
     {                        
         _messenger = messenger;
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         ApplicationSettings = applicationSettings;
         RestoreNavigationManager = restoreNavigationManager;
         SourceStorageItemsRepository = sourceStorageItemsRepository;
@@ -86,11 +88,10 @@ public sealed partial class AppShellViewModel
 
     void IRecipient<SourceStorageItemRemovedMessage>.Receive(SourceStorageItemRemovedMessage message)
     {
-        Observable.NextFrame()
-            .Subscribe(this, (_, s) =>
-            {
-                s.RefreshFolderSubItems();
-            });
+        if (!_dispatcherQueue.TryEnqueue(RefreshFolderSubItems))
+        {
+            throw new InvalidOperationException("Could not update the app menu after removing a folder.");
+        }
     }
 
     void IRecipient<SourceStorageItemAddedMessage>.Receive(SourceStorageItemAddedMessage message)

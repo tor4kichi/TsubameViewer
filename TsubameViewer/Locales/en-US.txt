@@ -29,6 +29,8 @@ PurchaseAddon_PurchasedThanksMessage = Thank you for your support!
 
 #### PrimaryWindowCoreLayout
 AddNewFolder = Add Folder
+AddFolderToAppMenu = Add to app menu
+FolderAddedToAppMenu = {0} is registered in the app menu
 DropFoldersConfirmTitle = Add the dropped folders to the app menu?
 DropFoldersOpenOnce = Open once
 DropFoldersRegisterAndOpen = Add and open

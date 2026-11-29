@@ -481,10 +481,12 @@ public sealed partial class StoredFolderViewModel
         var path = !string.IsNullOrEmpty(Path) ? Path : _sourceStorageItemsRepository.GetPathFromToken(Token);
         if (path != null)
         {
-            var result = await _messenger.WorkWithBusyWallAsync(async (ct) => await _messenger.Send(new SourceStorageItemIgnoringRequestMessage(path)), CancellationToken.None);
+            var result = await _messenger.WorkWithBusyWallAsync(async (ct) => await _messenger.Send(new SourceStorageItemIgnoringRequestMessage(path, Token)), CancellationToken.None);
         }
-
-        _sourceStorageItemsRepository.RemoveFolder(Token);
+        else
+        {
+            _sourceStorageItemsRepository.RemoveFolder(Token);
+        }
         _parentVM.RemoveItem(this);
     }
 }

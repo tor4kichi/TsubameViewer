@@ -31,6 +31,7 @@ using TsubameViewer.ViewModels.PageNavigation.Commands;
 using TsubameViewer.ViewModels.SourceFolders.Commands;
 using TsubameViewer.Views;
 using Windows.Storage;
+using Windows.System;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
@@ -114,6 +115,7 @@ public sealed partial class SourceStorageItemsPageViewModel
     readonly ThumbnailImageManager _thumbnailManager;
     readonly IMessenger _messenger;
     readonly SourceStorageItemsRepository _sourceStorageItemsRepository;
+    readonly DispatcherQueue _dispatcherQueue;
     readonly LastIntractItemRepository _folderLastIntractItemManager;
     private readonly SourceChoiceCommand _sourceChoiceCommand;
     private readonly AlbamCreateCommand _albamCreateCommand;
@@ -143,6 +145,7 @@ public sealed partial class SourceStorageItemsPageViewModel
         Folders = new ObservableCollection<StorageItemViewModel>();
         TempItems = [];
         _sourceStorageItemsRepository = sourceStorageItemsRepository;
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _folderLastIntractItemManager = folderLastIntractItemManager;        
         _sourceChoiceCommand = sourceChoiceCommand;
         _albamCreateCommand = albamCreateCommand;
@@ -170,8 +173,13 @@ public sealed partial class SourceStorageItemsPageViewModel
                 if (!FoldersInitialized) { return; }
                 var existing = Folders.Skip(1).FirstOrDefault(x => x.Path.Equals(args.StorageItem.Path, StringComparison.Ordinal));
                 if (existing != null) { Folders.Remove(existing); }
-                // 追加用ボタンの次に配置するための 1
-                Folders.InsertSorted( new StorageItemViewModel(storageItemImageSource, _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository), _comparison);
+                var folderItem = new StorageItemViewModel(storageItemImageSource, _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository);
+                var index = 1;
+                while (index < Folders.Count && _comparison(Folders[index], folderItem) < 0)
+                {
+                    index++;
+                }
+                Folders.Insert(index, folderItem);
             }
             else
             {
@@ -184,29 +192,34 @@ public sealed partial class SourceStorageItemsPageViewModel
 
         _messenger.Register<StroageItemAccessRemovedMessage>(this, (r, m) =>
         {
-            Observable.NextFrame()
-                .Subscribe((this, m), static (_, s) => 
-                {
-                   s.Item1.RemoveItem(s.m.Value);
-                });
-        });
-        _messenger.Register<SourceStorageItemIgnoringRequestMessage>(this, (r, m) =>
-        {
-            Observable.NextFrame()
-                .Subscribe((this, m), static (_, s) =>
-                {
-                    s.Item1.RemoveItem(s.m.Path);
-                });
+            if (!_dispatcherQueue.TryEnqueue(() => RemoveItem(m.Value)))
+            {
+                throw new InvalidOperationException("Could not update the folder lists after removing access.");
+            }
         });
 
         _messenger.Register<SourceStorageItemsRepository.SourceStorageItemRemovedMessage>(this, (r, m) =>
         {
-            Observable.NextFrame()
-                .Subscribe((this, m), static (_, s) =>
-                {
-                    s.Item1.RemoveItem(s.m.Value.Path);
-                });
+            if (!_dispatcherQueue.TryEnqueue(() => RemoveItem(m.Value.Path, m.Value.ListType)))
+            {
+                throw new InvalidOperationException("Could not update the folder lists after removing a folder.");
+            }
         });
+    }
+
+    void RemoveItem(string path, TokenListType listType)
+    {
+        if (listType == TokenListType.FutureAccessList)
+        {
+            var item = Folders.Skip(1).FirstOrDefault(x => x.Path.Equals(path, StringComparison.Ordinal));
+            if (item != null) { Folders.Remove(item); }
+        }
+        else
+        {
+            _tempItemsVersion++;
+            var item = TempItems.FirstOrDefault(x => x.Path.Equals(path, StringComparison.Ordinal));
+            if (item != null) { TempItems.Remove(item); }
+        }
     }
 
     Comparison<StorageItemViewModel> _comparison;
@@ -252,7 +265,8 @@ public sealed partial class SourceStorageItemsPageViewModel
                 items.Sort(_comparison);
                 foreach (var item in items)
                 {
-                    if (item.Type == Core.Models.StorageItemTypes.Folder)
+                    if (item.Type == Core.Models.StorageItemTypes.Folder
+                        && !Folders.Skip(1).Any(folder => folder.Path.Equals(item.Path, StringComparison.Ordinal)))
                     {
                         Folders.Add(item);
                     }

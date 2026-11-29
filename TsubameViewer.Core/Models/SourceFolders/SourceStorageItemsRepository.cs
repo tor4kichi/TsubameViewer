@@ -68,7 +68,7 @@ public sealed class SourceStorageItemsRepository
         }
     }
 
-    public sealed record SourceStorageItemRemovedMessageData(string Token, string Path);
+    public sealed record SourceStorageItemRemovedMessageData(string Token, string Path, TokenListType ListType);
 
     public sealed class SourceStorageItemRemovedMessage : ValueChangedMessage<SourceStorageItemRemovedMessageData>
     {
@@ -156,6 +156,11 @@ public sealed class SourceStorageItemsRepository
             return _collection.Find(x => x.Path.Equals(exactPath, StringComparison.Ordinal)).FirstOrDefault();
         }
 
+        internal TokenToPathEntry? GetTokenFromPathExact(string exactPath, TokenListType listType)
+        {
+            return _collection.Find(x => x.Path.Equals(exactPath, StringComparison.Ordinal) && x.TokenListType == listType).FirstOrDefault();
+        }
+
         internal TokenToPathEntry GetTokenFromPath(string path)
         {
             return _collection.Find(x => x.Path.Equals(path, StringComparison.Ordinal)).FirstOrDefault()
@@ -229,7 +234,7 @@ public sealed class SourceStorageItemsRepository
             if (token is not null)
             {
                 Debug.WriteLine($"システムにより最近使ったファイルからアイテムが削除されました: path {token.Path}");
-                _messenger.Send(new SourceStorageItemRemovedMessage(new(token.Token, token.Path)));
+                _messenger.Send(new SourceStorageItemRemovedMessage(new(token.Token, token.Path, token.TokenListType)));
             }
         }
         catch { }
@@ -247,6 +252,25 @@ public sealed class SourceStorageItemsRepository
     {
         var token = _tokenToPathRepository.GetTokenFromPathExact(path);
         return (token, await GetItemAsync(token.Token));
+    }
+
+    public async Task<(TokenToPathEntry? Entry, IStorageItem? Item)> GetSourceStorageItem(string path, TokenListType listType)
+    {
+        var entry = _tokenToPathRepository.GetTokenFromPathExact(path, listType);
+        return (entry, entry is null ? null : await GetItemAsync(entry.Token));
+    }
+
+    public async Task<(TokenToPathEntry? Entry, IStorageItem? Item)> GetSourceStorageItemByToken(string token)
+    {
+        var entry = _tokenToPathRepository.GetPathFromToken(token);
+        return (entry, entry is null ? null : await GetItemAsync(entry.Token));
+    }
+
+    public bool HasOtherAccessToPath(string path, string excludedToken)
+    {
+        return _tokenToPathRepository.GetAllTokenFromPath(path).Any(entry => entry.Token != excludedToken
+            && (string.Equals(path, entry.Path, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(entry.Path.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)));
     }
 
     public async Task<IStorageItem?> GetSourceStorageItemAsync(TokenToPathEntry entry)
@@ -538,7 +562,7 @@ public sealed class SourceStorageItemsRepository
         if (isRemoved)
         {
             _tokenToPathRepository.DeleteItem(token);
-            _messenger.Send(new SourceStorageItemRemovedMessage(new (token, entry.Path)));
+            _messenger.Send(new SourceStorageItemRemovedMessage(new (token, entry.Path, entry.TokenListType)));
         }
     }
 

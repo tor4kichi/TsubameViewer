@@ -29,6 +29,8 @@ PurchaseAddon_PurchasedThanksMessage = Merci pour votre soutien !
 
 #### PrimaryWindowCoreLayout
 AddNewFolder = Ajouter un dossier
+AddFolderToAppMenu = Ajouter au menu de l'application
+FolderAddedToAppMenu = {0} est enregistré dans le menu de l'application
 DropFoldersConfirmTitle = Ajouter les dossiers déposés au menu de l'application ?
 DropFoldersOpenOnce = Ouvrir une fois
 DropFoldersRegisterAndOpen = Ajouter et ouvrir

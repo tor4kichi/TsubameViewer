@@ -156,15 +156,15 @@ public sealed class SyncStorageCacheService :
     async Task ILaunchTimeMaintenanceAsync.MaintenanceAsync()
     {
         Debug.WriteLine($"Restored CacheDeletionWhenSourceStorageItemIgnored.");
-        while (TryPeekIgnoredPath(out string path))
+        while (_ignoreStorageItemRepository.TryPeek(out var entry))
         {
             try
             {
-                await DeleteCacheWithDescendantsAsync(path);
+                await DeleteCacheWithDescendantsAsync(entry.Path, entry.Token);
             }
             finally
             {
-                DeleteIgnorePath(path);
+                DeleteIgnorePath(entry.Path);
             }
         }
     }
@@ -175,11 +175,11 @@ public sealed class SyncStorageCacheService :
             Task.Run(async () => 
             {                
                 var path = message.Path;
-                AddIgnoreToken(path);
+                AddIgnoreToken(path, message.Token);
 
                 try
                 {
-                    await DeleteCacheWithDescendantsAsync(path);                    
+                    await DeleteCacheWithDescendantsAsync(path, message.Token);
                     return new StorageItemDeletionResult();
                 }
                 catch
@@ -197,12 +197,12 @@ public sealed class SyncStorageCacheService :
 
     #region Ignore Process
 
-    public void AddIgnoreToken(string path)
+    public void AddIgnoreToken(string path, string token)
     {
         if (_ignoreStorageItemRepository.IsIgnoredPath(path) is false)
         {
             Debug.WriteLine($"除去対象パスに追加 {path}");
-            _ignoreStorageItemRepository.CreateItem(new() { Path = path });
+            _ignoreStorageItemRepository.CreateItem(new() { Path = path, Token = token });
         }
     }
 
@@ -240,17 +240,28 @@ public sealed class SyncStorageCacheService :
     #endregion
 
 
-    async Task DeleteCacheWithDescendantsAsync(string path)
+    async Task DeleteCacheWithDescendantsAsync(string path, string tokenToRemove)
     {
         Debug.WriteLine($"除去作業を開始 {path}");
 
         try
         {
-            var (token, item) = await _storageItemsRepository.GetSourceStorageItem(path);
+            var (token, item) = string.IsNullOrEmpty(tokenToRemove)
+                ? await _storageItemsRepository.GetSourceStorageItem(path)
+                : await _storageItemsRepository.GetSourceStorageItemByToken(tokenToRemove);
+
+            if (token is null)
+            {
+                throw new InvalidOperationException($"Storage access token not found for {path}.");
+            }
 
             Debug.WriteLine($"除去対象のトークン {token.Token}");
             // pathを包摂する登録済みフォルダがあれば、キャッシュ削除はスキップする
-            if (item is StorageFolder folder)
+            if (_storageItemsRepository.HasOtherAccessToPath(path, token.Token))
+            {
+                Debug.WriteLine($"他のアクセス権があるためキャッシュを保持します: {path}");
+            }
+            else if (item is StorageFolder folder)
             {
                 Debug.WriteLine($"除去対象はフォルダです。");
                 // 子孫フォルダ内のコンテンツを消さないように対象とするフォルダを列挙する

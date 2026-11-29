@@ -29,6 +29,8 @@ PurchaseAddon_PurchasedThanksMessage = 感谢您的支持！
 
 #### PrimaryWindowCoreLayout
 AddNewFolder = 新增文件夹
+AddFolderToAppMenu = 添加到应用菜单
+FolderAddedToAppMenu = {0} 已添加到应用菜单
 DropFoldersConfirmTitle = 要将拖放的文件夹添加到应用菜单吗？
 DropFoldersOpenOnce = 仅此次打开
 DropFoldersRegisterAndOpen = 添加并打开
