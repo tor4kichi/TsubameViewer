@@ -149,7 +149,7 @@ public class FFmpegFrameGrabberFrameExtracter : IFrameExtracter, IDisposable
         }
     }
     CanvasBitmap? _canvasBitmap;
-    TimeSpan _lastFrameTime;
+    TimeSpan? _lastFrameTime;
     public async Task<Size> RenderFrameToSourceAsync(TimeSpan time, CancellationToken ct)
     {     
         if (_source.Device.IsDeviceLost())
@@ -157,7 +157,14 @@ public class FFmpegFrameGrabberFrameExtracter : IFrameExtracter, IDisposable
             _source.Recreate(CanvasDevice.GetSharedDevice());
             _canvasBitmap?.Dispose();
             _canvasBitmap = null;
+            _lastFrameTime = null;
         }
+
+        if (_lastFrameTime == time)
+        {
+            return _source.Size;
+        }
+        _lastFrameTime = null;
 
         if (_canvasBitmap == null)
         {            
@@ -200,11 +207,6 @@ public class FFmpegFrameGrabberFrameExtracter : IFrameExtracter, IDisposable
         }
         else
         {            
-            if (_lastFrameTime == time)
-            {
-                return _source.Size;
-            }
-            _lastFrameTime = time;
             _canvasBitmap.SetPixelBytes(frame.PixelData);
         }
 
@@ -216,6 +218,7 @@ public class FFmpegFrameGrabberFrameExtracter : IFrameExtracter, IDisposable
             ds.DrawImage(_canvasBitmap);
         }
 
+        _lastFrameTime = time;
         return _source.Size;
     }
 }
@@ -496,6 +499,8 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
         _mediaPlayer.MediaFailed -= MediaPlayer_MediaFailed;
         _mediaPlayer.MediaEnded -= MediaPlayer_MediaEnded;
 
+        _frameGrabber = null;
+        _seekbarFrameReady = false;
         _playbackResources?.Dispose();
         _playbackResources = null;        
 
@@ -632,18 +637,26 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
             .Select(_vm, (x, vm) => x != null ? vm.BookmarkManager.GetBookmarkFacade(x.Path) : null)
             .ToReadOnlyReactiveProperty()
             .AddTo(ref db);
-        
+
+        SubscribeSeekbarFrameRendering(ref db);
+
         _vm.ObservePropertyChanged(x => x.MovieFile)
             .SubscribeAwait((this, bookmarkRp, _mouseCursorAutoHideTimer), static async (x, state, ct) =>
             {
                 var (s, bookmarkRp, mouseHideTimer) = state;
+                s._frameGrabber = null;
+                s._seekbarFrameReady = false;
+                s._seekbarFrameRequests.OnNext(null);
                 s._playbackResources?.Dispose();
                 s.PlayerContainer.Opacity = 0.0001;
                 var isLastPlaying = s.PlayerState == MediaPlaybackState.Playing;
                 var lastPlayPosition = s.VideoPosition;
                 s._mediaPlayer.Source = null;
                 s._audioPlayer.Source = null;
-                s._frameGrabber = null;
+                s.SeekbarFrameTime = null;
+                s.MovieSeekbarTooltipImage.Source = null;
+                s.MovieSeekbarTooltipImage.Visibility = Visibility.Collapsed;
+                s.MovieSeekbarTooltipNotSupported.Visibility = Visibility.Collapsed;
                 if (x == null) { return; }
 
                 bool isFirstPlay = s._playbackResources == null;
@@ -764,7 +777,11 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 {
                     s.MovieSeekbarTooltipImage.Source = s._frameGrabber.Source;
                     // プレビュー表示の位置が初回ズレる問題があるので一旦生成しておきたい
-                    s.SeekbarFrameTime = TimeSpan.Zero;
+                    if (s.SeekbarFrameTime == null)
+                    {
+                        s.SeekbarFrameTime = TimeSpan.Zero;
+                    }
+                    s._seekbarFrameRequests.OnNext(s.SeekbarFrameTime);
                 }
 
                 ObservableEventExtensions.FromTypedEvent<MediaPlaybackSession, object>(
@@ -986,24 +1003,31 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
             })
             .AddTo(ref db);
 
-        AnimationBuilder fadeInAnim = AnimationBuilder.Create()
-            .Opacity(1, duration: TimeSpan.FromMilliseconds(16 * 5));
-        AnimationBuilder fadeOutAnim = AnimationBuilder.Create()
-            .Opacity(0.5, duration: TimeSpan.FromMilliseconds(16 * 5));        
-        this.ObservePropertyChanged(x => x.SeekbarFrameTime, false)
-            .DistinctUntilChanged()
+        HandleSoundVolumeChanged(ref db);
+        HandleLoopingChanged(ref db);
+        HandlePlaybackRateChanged(ref db);
+        SubscribeTransformEdit(ref db);
+
+        db.Build().RegisterTo(this.GetCancellationTokenOnUnloaded());
+    }
+
+    private readonly Subject<TimeSpan?> _seekbarFrameRequests = new();
+
+    private void SubscribeSeekbarFrameRendering(ref DisposableBuilder db)
+    {
+        Observable.Merge(this.ObservePropertyChanged(x => x.SeekbarFrameTime, false), _seekbarFrameRequests)
             .Debounce(TimeSpan.FromMilliseconds(10))
             .IgnoreOnErrorResume()
-            .SubscribeAwait((this, new AsyncLock(), fadeInAnim, fadeOutAnim), static async (videoPos, state, ct) =>
+            .SubscribeAwait((this, new AsyncLock()), static async (videoPos, state, ct) =>
             {
-                var (s, asyncLock, fadeInAnim, fadeOutAnim) = state;
+                var (s, asyncLock) = state;
                 using var _ = await asyncLock.LockAsync(ct);
 
-                if (s._frameGrabber == null) 
+                var frameGrabber = s._frameGrabber;
+                if (frameGrabber == null || videoPos is not { } pos)
                 {
-                    s.MovieSeekbarTooltipImage.Visibility = Visibility.Collapsed;
                     return; 
-                }                
+                }
 
                 using CancellationTokenSource timeoutCts = new CancellationTokenSource(5000);
                 using CancellationTokenSource linkedCts = CancellationTokenSource.CreateLinkedTokenSource(timeoutCts.Token, ct);
@@ -1011,45 +1035,46 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
                 try
                 {
-                    if (videoPos is { } pos && s._mediaPlayer.PlaybackSession.NaturalVideoHeight != 0)
+                    long ts = TimeProvider.System.GetTimestamp();
+                    linkedCt.ThrowIfCancellationRequested();
+                    var size = await frameGrabber.RenderFrameToSourceAsync(pos, linkedCt);
+                    linkedCt.ThrowIfCancellationRequested();
+                    if (s._frameGrabber == frameGrabber)
                     {
-                        long ts = TimeProvider.System.GetTimestamp();
-                        linkedCt.ThrowIfCancellationRequested();
-                        var size = await s._frameGrabber.RenderFrameToSourceAsync(pos, linkedCt);
-
                         // Note: Width=1920の映像が元は1440となっているケースに対応する
                         s.MovieSeekbarTooltipImage.Width = size.Width;
                         s.MovieSeekbarTooltipImage.Height = size.Height;
+                        s._seekbarFrameReady = true;
+                        if (!s._videoPositionsliderPointerPressed
+                            || (s._lastPointerDeviceType == PointerDeviceType.Touch && s._seekbarTouchInside))
+                        {
+                            s.MovieSeekbarTooltipImage.Visibility = Visibility.Visible;
+                        }
                         Debug.WriteLine($"SeekBarFrameRenderTime: {pos} {TimeProvider.System.GetElapsedTime(ts)}");
                     }
                 }
-                catch (OperationCanceledException) 
+                catch (OperationCanceledException) when (ct.IsCancellationRequested || s._frameGrabber != frameGrabber)
                 {
-                }                
-                catch
+                }
+                catch (Exception ex)
                 {
-                    s.MovieSeekbarTooltipImage.Visibility = Visibility.Collapsed;
-                    s._thumbanilManager.ThumbnailGenerationFailed(s._frameGrabber.CodecName);
-                    (s._frameGrabber as IDisposable)?.Dispose();
-                    s._frameGrabber = null;
-                    throw;
+                    if (s._frameGrabber == frameGrabber)
+                    {
+                        Debug.WriteLine($"Seekbar frame rendering failed: {ex}");
+                        s._seekbarFrameReady = false;
+                        s.MovieSeekbarTooltipImage.Visibility = Visibility.Collapsed;
+                        s._thumbanilManager.ThumbnailGenerationFailed(frameGrabber.CodecName);
+                        s.MovieSeekbarTooltipNotSupported.Text = "MovieViewer_NotSupportedCodec".Translate(frameGrabber.CodecName);
+                        s.MovieSeekbarTooltipNotSupported.Visibility = Visibility.Visible;
+                        s.NotSupportedCodec_OnceClear_MenuItem.Visibility = Visibility.Visible;
+                        (frameGrabber as IDisposable)?.Dispose();
+                        s._frameGrabber = null;
+                        throw;
+                    }
+                    Debug.WriteLine($"Seekbar frame rendering stopped after source change: {ex}");
                 }
-           }, onCompleted: static async (x, state) => 
-            {
-                var (s, asyncLock, _, _) = state;
-                using (await asyncLock.LockAsync(default))
-                {                    
-                    s._frameGrabber = null;
-                }
-            },  AwaitOperation.Drop) // Switchだと応答性が悪く見える。Dropなら先行する描画処理を優先できてGood           
+            }, AwaitOperation.ThrottleFirstLast)
             .AddTo(ref db);
-
-        HandleSoundVolumeChanged(ref db);
-        HandleLoopingChanged(ref db);
-        HandlePlaybackRateChanged(ref db);
-        SubscribeTransformEdit(ref db);
-
-        db.Build().RegisterTo(this.GetCancellationTokenOnUnloaded());
     }
 
     private void CloseButton_VideoEffectUIContainerUIContainer_Tapped(object sender, TappedRoutedEventArgs e)
@@ -1444,8 +1469,10 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 (_frameGrabber as IDisposable)?.RegisterTo(ct);
             }
             MovieSeekbarTooltipImage.Source = _frameGrabber.Source;
-            MovieSeekbarTooltipImage.Visibility = Visibility.Visible;
+            _seekbarFrameReady = false;
+            MovieSeekbarTooltipImage.Visibility = Visibility.Collapsed;
             MovieSeekbarTooltipNotSupported.Visibility = Visibility.Collapsed;
+            _seekbarFrameRequests.OnNext(SeekbarFrameTime ?? TimeSpan.Zero);
             if (_frameGrabber is FFmpegFrameGrabberFrameExtracter)
             {
                 NotSupportedCodec_OnceClear_MenuItem.Visibility = Visibility.Collapsed;
@@ -1832,6 +1859,8 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
     }
     
     IFrameExtracter? _frameGrabber;
+    bool _seekbarFrameReady;
+    bool _seekbarTouchInside;
     Vector2 _lastPointerPosition;
     [ObservableProperty]
     TimeSpan? _seekbarFrameTime;
@@ -1844,6 +1873,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
     {
         if (VideoPositionSliderWall.ActualWidth == 0) { return; }        
 
+        _lastPointerPosition = pos;
         var ts = PageRoot.TransformToVisual(VideoPositionSliderWall);
         var offset = ts.TransformPoint(new Point()).ToVector2();
         var posRatio = Math.Clamp(pos.X / VideoPositionSliderWall.ActualWidth, 0, 1);
@@ -1869,7 +1899,6 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
             }
 
             SeekbarFrameTime = videoPosAligned;
-            _lastPointerPosition = pos;
         }
     }
 
@@ -1885,30 +1914,24 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
         {
             _mouseCursorAutoHideTimer?.Stop();
             _lastPointerDeviceType = e.Pointer.PointerDeviceType;
+            _seekbarTouchInside = _lastPointerDeviceType == PointerDeviceType.Touch
+                && e.IsContactUIElement(VideoPositionSliderWall);
 
             RefreshMovieSeekbarTooltipContainerPosition(pos);
 
             MovieSeekbarTooltipContainer.Visibility = Visibility.Visible;
 
-            if (_frameGrabber == null)
+            if (_frameGrabber == null || !_seekbarFrameReady)
             {
                 MovieSeekbarTooltipImage.Visibility = Visibility.Collapsed;
             }           
             else if (!_videoPositionsliderPointerPressed)
             {
-                // Note: Source再適用後の表示画像のリサイズがレイアウト再計算がないと発生しないので
-                if (MovieSeekbarTooltipImage.Width <= 1)
-                {
-                    MovieSeekbarTooltipImage.Visibility = Visibility.Collapsed;
-                }
-                else
-                {
-                    MovieSeekbarTooltipImage.Visibility = Visibility.Visible;
-                }
+                MovieSeekbarTooltipImage.Visibility = Visibility.Visible;
             }
             else if (_lastPointerDeviceType == PointerDeviceType.Touch)
             {
-                if (e.IsContactUIElement(VideoPositionSliderWall))
+                if (_seekbarTouchInside)
                 {
                     MovieSeekbarTooltipImage.Visibility = Visibility.Visible;
                 }
@@ -1934,6 +1957,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
         {
             VideoPositionSliderWall.CapturePointer(e.Pointer);
             _lastPointerDeviceType = e.Pointer.PointerDeviceType;
+            _seekbarTouchInside = _lastPointerDeviceType == PointerDeviceType.Touch;
             Debug.WriteLine("IsContactUIElement(PlaybackRateSlider)");
             _prevPlaying = PlayerState is MediaPlaybackState.Playing;
             _mediaPlayer.Pause();
@@ -1942,7 +1966,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
             RefreshMovieSeekbarTooltipContainerPosition(pos);
             MovieSeekbarTooltipContainer.Visibility = Visibility.Visible;
-            if (_lastPointerDeviceType != PointerDeviceType.Touch)
+            if (_lastPointerDeviceType != PointerDeviceType.Touch || !_seekbarFrameReady)
             {
                 MovieSeekbarTooltipImage.Visibility = Visibility.Collapsed;
             }
@@ -1976,11 +2000,11 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 _audioPlayer.PlaybackSession.Position = videoPos;
                 VideoPosition = videoPos;
 
-                if (_lastPointerDeviceType != PointerDeviceType.Touch)
+                if (_lastPointerDeviceType != PointerDeviceType.Touch && _seekbarFrameReady)
                 {
                     MovieSeekbarTooltipImage.Visibility = Visibility.Visible;
                 }
-                else
+                else if (_lastPointerDeviceType == PointerDeviceType.Touch)
                 {
                     MovieSeekbarTooltipContainer.Visibility = Visibility.Collapsed;
                 }
@@ -2017,8 +2041,10 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
     private void MovieSeekbarTooltipContainer_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        RefreshMovieSeekbarTooltipContainerPosition(_lastPointerPosition);
-        MovieSeekbarTooltipImage.Visibility = Visibility.Visible;
+        if (MovieSeekbarTooltipContainer.Visibility == Visibility.Visible)
+        {
+            RefreshMovieSeekbarTooltipContainerPosition(_lastPointerPosition);
+        }
     }
 
     [RelayCommand]
