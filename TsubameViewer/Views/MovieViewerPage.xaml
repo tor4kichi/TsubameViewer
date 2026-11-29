@@ -627,6 +627,13 @@
       </animation:Implicit.HideAnimations>
 
       <Grid.Resources>
+        <Style x:Key="ChapterSeparatorStyle" TargetType="Rectangle">
+          <Setter Property="Width" Value="2" />
+          <Setter Property="Height" Value="10" />
+          <Setter Property="RadiusX" Value="1" />
+          <Setter Property="RadiusY" Value="1" />
+          <Setter Property="Fill" Value="{ThemeResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
         <Style TargetType="Button">
           <Setter Property="BorderThickness"
                   Value="1" />
@@ -653,9 +660,41 @@
         </Style>
       </Grid.Resources>
 
-      <StackPanel Margin="8 0"
-                  Spacing="6"
+      <StackPanel Margin="8 0"                  
                   MaxWidth="720">
+        <Grid x:Name="ChapterButtons" MaxWidth="360" Visibility="Collapsed"
+              Margin="0 0 0 6">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button x:Name="PreviousChapterButton"
+                  Width="48"
+                  Height="40"
+                  Click="PreviousChapterButton_Click"
+                  ToolTipService.ToolTip="{i18nExt:Localize Key=MovieViewer_PreviousChapter}"
+                  AutomationProperties.Name="{i18nExt:Localize Key=MovieViewer_PreviousChapter}"
+                  ctwu:FrameworkElementExtensions.Cursor="Hand">
+            <SymbolIcon Symbol="Previous" />
+          </Button>
+          <TextBlock x:Name="CurrentChapterName"
+                     Grid.Column="1"
+                     Margin="8 0"
+                     VerticalAlignment="Center"
+                     TextAlignment="Center"
+                     TextTrimming="CharacterEllipsis" />
+          <Button x:Name="NextChapterButton"
+                  Grid.Column="2"
+                  Width="48"
+                  Height="40"
+                  Click="NextChapterButton_Click"
+                  ToolTipService.ToolTip="{i18nExt:Localize Key=MovieViewer_NextChapter}"
+                  AutomationProperties.Name="{i18nExt:Localize Key=MovieViewer_NextChapter}"
+                  ctwu:FrameworkElementExtensions.Cursor="Hand">
+            <SymbolIcon Symbol="Next" />
+          </Button>
+        </Grid>
         <Grid>
           <Grid Margin="0 0 0 0">
             <Slider x:Name="VideoPositionSlider"
@@ -681,6 +720,16 @@
                 <KeyboardAccelerator Key="4" />
               </Slider.KeyboardAccelerators>
             </Slider>
+            <Canvas x:Name="ChapterRangesCanvas"
+                    Margin="8 0"
+                    Height="10"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False"
+                    SizeChanged="ChapterRangesCanvas_SizeChanged">
+              <Canvas.RenderTransform>
+                <TranslateTransform Y="-8" />
+              </Canvas.RenderTransform>
+            </Canvas>
             <Border x:Name="VideoPositionSliderWall"
                     IsHitTestVisible="True"
                     Background="Transparent"
@@ -725,7 +774,7 @@
           </TextBlock>
 
         </Grid>
-        <uwpControls:DockPanel>
+        <uwpControls:DockPanel Margin="0 6 0 0">
           <StackPanel Orientation="Horizontal"
                       uwpControls:DockPanel.Dock="Right"
                       Spacing="8">
@@ -1350,9 +1399,17 @@
               VerticalAlignment="Bottom"
               Padding="4 0"
               CornerRadius="4 4 0 0">
-        <TextBlock x:Name="MovieSeekbarTooltipText"
-                   Text="{x:Bind SeekbarFrameTime, Mode=OneWay, Converter={StaticResource TimeSpanToSimpleTextConverter}}"
-                   FontSize="18" />
+        <StackPanel>
+          <TextBlock x:Name="MovieSeekbarTooltipChapter"
+                     MaxWidth="224"
+                     TextTrimming="CharacterEllipsis"
+                     Visibility="Collapsed"
+                     HorizontalAlignment="Center" />
+          <TextBlock x:Name="MovieSeekbarTooltipText"
+                     Text="{x:Bind SeekbarFrameTime, Mode=OneWay, Converter={StaticResource TimeSpanToSimpleTextConverter}}"
+                     FontSize="18"
+                     HorizontalAlignment="Center"/>
+        </StackPanel>
       </Border>
     </Grid>
   </Grid>

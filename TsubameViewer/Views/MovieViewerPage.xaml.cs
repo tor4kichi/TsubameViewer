@@ -93,6 +93,61 @@ interface IFrameExtracter
     ImageSource Source { get; }
 }
 
+internal sealed class MovieChapter
+{
+    public MovieChapter(string title, TimeSpan start, TimeSpan end)
+    {
+        Title = title;
+        Start = start;
+        End = end;
+    }
+
+    public string Title { get; }
+    public TimeSpan Start { get; }
+    public TimeSpan End { get; }
+}
+
+internal static class MovieChapterTimeline
+{
+    public static IReadOnlyList<MovieChapter> Normalize(IEnumerable<MovieChapter> chapters, TimeSpan duration)
+    {
+        if (duration <= TimeSpan.Zero) { return Array.Empty<MovieChapter>(); }
+        var result = new List<MovieChapter>();
+        foreach (var chapter in chapters.Where(x => x.End > x.Start && x.End > TimeSpan.Zero && x.Start < duration).OrderBy(x => x.Start))
+        {
+            var start = chapter.Start < TimeSpan.Zero ? TimeSpan.Zero : chapter.Start;
+            var end = chapter.End > duration ? duration : chapter.End;
+            if (result.Count > 0)
+            {
+                var previous = result[result.Count - 1];
+                if (start <= previous.Start) { continue; }
+                if (previous.End > start)
+                {
+                    result[result.Count - 1] = new MovieChapter(previous.Title, previous.Start, start);
+                }
+            }
+            result.Add(new MovieChapter(chapter.Title, start, end));
+        }
+        return result;
+    }
+
+    public static MovieChapter? FindAt(IReadOnlyList<MovieChapter> chapters, TimeSpan position) =>
+        chapters.LastOrDefault(x => x.Start <= position && position < x.End);
+
+    public static MovieChapter? FindPrevious(IReadOnlyList<MovieChapter> chapters, TimeSpan position)
+    {
+        var current = FindAt(chapters, position);
+        if (current != null && position - current.Start < TimeSpan.FromSeconds(1))
+        {
+            position = current.Start;
+        }
+        return chapters.LastOrDefault(x => x.Start < position);
+    }
+
+    public static MovieChapter? FindNext(IReadOnlyList<MovieChapter> chapters, TimeSpan position) =>
+        chapters.FirstOrDefault(x => x.Start > position);
+}
+
 public class FFmpegFrameGrabberFrameExtracter : IFrameExtracter, IDisposable
 {
     public string CodecName => _frameGrabber.CurrentVideoStream.CodecName;
@@ -493,6 +548,8 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
     void MovieViewerPage_Unloaded(object sender, RoutedEventArgs e)
     {
+        _chapterGeneration++;
+        ClearChapters();
         _mediaPlayer.CommandManager.IsEnabled = false;
         _mediaPlayer.PlaybackSession.PlaybackStateChanged -= PlaybackSession_PlaybackStateChanged;
         _mediaPlayer.PlaybackSession.NaturalDurationChanged -= PlaybackSession_NaturalDurationChanged;
@@ -644,6 +701,8 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
             .SubscribeAwait((this, bookmarkRp, _mouseCursorAutoHideTimer), static async (x, state, ct) =>
             {
                 var (s, bookmarkRp, mouseHideTimer) = state;
+                var chapterGeneration = ++s._chapterGeneration;
+                s.ClearChapters();
                 s._frameGrabber = null;
                 s._seekbarFrameReady = false;
                 s._seekbarFrameRequests.OnNext(null);
@@ -662,6 +721,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 bool isFirstPlay = s._playbackResources == null;
                 
                 CompositeDisposable db = new();
+                IReadOnlyList<MovieChapter> chapters = Array.Empty<MovieChapter>();
                 try
                 {
                     bool firstTryFFmpeg = s._vm.PageSettings.IsFFmpegUseFirstToMediaSourceFactory 
@@ -670,7 +730,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                     {
                         if (firstTryFFmpeg)
                         {
-                            await s.OpenMediaWithFFmpegAsync(x, db, ct);
+                            chapters = await s.OpenMediaWithFFmpegAsync(x, db, ct);
                             s.NowPlayingWithFFmpegMediaSource = true;
                         }
                         else
@@ -690,7 +750,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                         }
                         else
                         {
-                            await s.OpenMediaWithFFmpegAsync(x, db, ct);
+                            chapters = await s.OpenMediaWithFFmpegAsync(x, db, ct);
                             s.NowPlayingWithFFmpegMediaSource = true;
                         }
                     }                    
@@ -700,6 +760,26 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                     db.Dispose();
                     throw;
                 }
+
+                if (!s.NowPlayingWithFFmpegMediaSource)
+                {
+                    try
+                    {
+                        chapters = await s.ReadChaptersAsync(x, ct);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        db.Dispose();
+                        throw;
+                    }
+                }
+                if (ct.IsCancellationRequested || chapterGeneration != s._chapterGeneration)
+                {
+                    db.Dispose();
+                    return;
+                }
+                s._sourceChapters = chapters;
+                s.RefreshChapters();
 
                 string codecName = "";
                 bool nowFailed = false;
@@ -793,6 +873,10 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                     .Subscribe((s, bookmarkRp), static (e, state) =>
                     {
                         var (s, bookmarkRp) = state;
+                        if (e.Sender != null)
+                        {
+                            s.UpdateChapterControls(e.Sender.Position);
+                        }
                         if (s._videoPositionChangingFromCode)
                         {
                             s._videoPositionChangingFromCode = false;
@@ -1254,7 +1338,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
     string? _currentCodecName;
 
-    async Task OpenMediaWithFFmpegAsync(StorageFile x, ICollection<IDisposable> db, CancellationToken ct)
+    async Task<IReadOnlyList<MovieChapter>> OpenMediaWithFFmpegAsync(StorageFile x, ICollection<IDisposable> db, CancellationToken ct)
     {
         var fileStream = await x.OpenReadAsync();
         var ms = await FFmpegMediaSource.CreateFromStreamAsync(fileStream, new MediaSourceConfig());
@@ -1321,6 +1405,8 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 _mediaPlayer?.PlaybackSession.PlaybackRate = _vm.PageSettings.PlaybackRate;
             }
         }
+
+        return ReadChapters(ms);
     }
 
     void ClearExternalAudioTracks()
@@ -1654,7 +1740,11 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
     void PlaybackSession_PlaybackStateChanged(MediaPlaybackSession sender, object args)
     {
         Observable.NextFrame()
-            .Subscribe((this, sender), (_, s) => s.Item1.PlayerState = s.sender.PlaybackState);
+            .Subscribe((this, sender), (_, s) =>
+            {
+                s.Item1.PlayerState = s.sender.PlaybackState;
+                s.Item1.UpdateChapterControls(s.sender.Position);
+            });
     }
 
     [ObservableProperty]
@@ -1777,6 +1867,117 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
     #region Position and Duration
 
+    int _chapterGeneration;
+    IReadOnlyList<MovieChapter> _sourceChapters = Array.Empty<MovieChapter>();
+    IReadOnlyList<MovieChapter> _chapters = Array.Empty<MovieChapter>();
+
+    static IReadOnlyList<MovieChapter> ReadChapters(FFmpegMediaSource source)
+    {
+        var result = new List<MovieChapter>();
+        foreach (var chapter in source.ChapterInfos)
+        {
+            if (chapter.Duration <= TimeSpan.Zero) { continue; }
+            var end = chapter.StartTime.Ticks > TimeSpan.MaxValue.Ticks - chapter.Duration.Ticks
+                ? TimeSpan.MaxValue : chapter.StartTime + chapter.Duration;
+            result.Add(new MovieChapter(chapter.Title ?? string.Empty, chapter.StartTime, end));
+        }
+        return result;
+    }
+
+    async Task<IReadOnlyList<MovieChapter>> ReadChaptersAsync(StorageFile file, CancellationToken ct)
+    {
+        try
+        {
+            using var stream = await file.OpenReadAsync();
+            ct.ThrowIfCancellationRequested();
+            using var source = await FFmpegMediaSource.CreateFromStreamAsync(stream);
+            ct.ThrowIfCancellationRequested();
+            return ReadChapters(source);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Chapter metadata could not be read: {ex}");
+            return Array.Empty<MovieChapter>();
+        }
+    }
+
+    void ClearChapters()
+    {
+        _sourceChapters = Array.Empty<MovieChapter>();
+        _chapters = Array.Empty<MovieChapter>();
+        ChapterRangesCanvas.Children.Clear();
+        ChapterButtons.Visibility = Visibility.Collapsed;
+        MovieSeekbarTooltipChapter.Text = string.Empty;
+        MovieSeekbarTooltipChapter.Visibility = Visibility.Collapsed;
+        UpdateChapterControls(TimeSpan.Zero);
+    }
+
+    void RefreshChapters()
+    {
+        _chapters = IsDurationAvairable
+            ? MovieChapterTimeline.Normalize(_sourceChapters, VideoDuration)
+            : Array.Empty<MovieChapter>();
+        ChapterButtons.Visibility = _chapters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DrawChapterRanges();
+        UpdateChapterControls(_mediaPlayer?.PlaybackSession.Position ?? TimeSpan.Zero);
+    }
+
+    void ChapterRangesCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => DrawChapterRanges();
+
+    void DrawChapterRanges()
+    {
+        ChapterRangesCanvas.Children.Clear();
+        if (VideoDuration <= TimeSpan.Zero || ChapterRangesCanvas.ActualWidth <= 0) { return; }
+        var width = ChapterRangesCanvas.ActualWidth;
+        var boundaries = _chapters
+            .SelectMany(chapter => new[] { chapter.Start, chapter.End })
+            .Where(time => time > TimeSpan.Zero && time < VideoDuration)
+            .Distinct();
+        foreach (var time in boundaries)
+        {
+            var separator = new Windows.UI.Xaml.Shapes.Rectangle
+            {
+                Style = (Style)ImageSelectorContainer.Resources["ChapterSeparatorStyle"],                
+            };
+            Canvas.SetLeft(separator, width * (time.TotalSeconds / VideoDuration.TotalSeconds) - 1);
+            ChapterRangesCanvas.Children.Add(separator);
+        }
+    }
+
+    void UpdateChapterControls(TimeSpan position)
+    {
+        CurrentChapterName.Text = MovieChapterTimeline.FindAt(_chapters, position)?.Title ?? string.Empty;
+        var canSeek = IsDurationAvairable && _mediaPlayer?.PlaybackSession.CanSeek == true;
+        PreviousChapterButton.IsEnabled = canSeek && MovieChapterTimeline.FindPrevious(_chapters, position) != null;
+        NextChapterButton.IsEnabled = canSeek && MovieChapterTimeline.FindNext(_chapters, position) != null;
+    }
+
+    void PreviousChapterButton_Click(object sender, RoutedEventArgs e) => SeekToChapter(false);
+    void NextChapterButton_Click(object sender, RoutedEventArgs e) => SeekToChapter(true);
+
+    void SeekToChapter(bool next)
+    {
+        if (_mediaPlayer == null || !IsDurationAvairable || !_mediaPlayer.PlaybackSession.CanSeek) { return; }
+        var position = _mediaPlayer.PlaybackSession.Position;
+        var chapter = next ? MovieChapterTimeline.FindNext(_chapters, position) : MovieChapterTimeline.FindPrevious(_chapters, position);
+        if (chapter == null) { return; }
+        var isPlaying = PlayerState == MediaPlaybackState.Playing;
+        _mediaPlayer.PlaybackSession.Position = chapter.Start;
+        _audioPlayer.PlaybackSession.Position = chapter.Start;
+        SetVideoPositionFromCode(chapter.Start);
+        UpdateChapterControls(chapter.Start);
+        if (!isPlaying)
+        {
+            _mediaPlayer.StepForwardOneFrame();
+            _audioPlayer.Pause();
+            _audioPlayer.PlaybackSession.Position += _oneFrameTime;
+        }
+    }
+
     [ObservableProperty]
     bool _isDurationAvairable = true;
 
@@ -1797,6 +1998,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                     VideoPositionSlider.Maximum = TimeSpan.FromDays(1).TotalSeconds;
                 }
                 s.Item1.VideoDuration = s.sender.NaturalDuration;
+                s.Item1.RefreshChapters();
             });
     }
 
@@ -1880,12 +2082,17 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
         var videoPos =  VideoDuration * posRatio;
         var videoPosAligned = TimeSpan.FromSeconds(Math.Round(videoPos.TotalSeconds));
 
-        var halfContainerWidth = MovieSeekbarTooltipImage.ActualWidth * 0.5;
+        var title = MovieChapterTimeline.FindAt(_chapters, videoPos)?.Title;
+        MovieSeekbarTooltipChapter.Text = title ?? string.Empty;
+        MovieSeekbarTooltipChapter.Visibility = string.IsNullOrWhiteSpace(title) ? Visibility.Collapsed : Visibility.Visible;
+
+        var halfContainerWidth = MovieSeekbarTooltipContainer.ActualWidth * 0.5;
+        var maxPosX = Math.Max(halfContainerWidth + 8, ImageSelectorContainer.ActualWidth - halfContainerWidth - 8);
         var clampedPosX = Math.Clamp(pos.X - offset.X,
             halfContainerWidth + 8,
-            ImageSelectorContainer.ActualWidth - halfContainerWidth - 8);
+            maxPosX);
         MovieSeekbarTooltipContainerTransform.TranslateX = clampedPosX - (float)halfContainerWidth;
-        MovieSeekbarTooltipContainerTransform.TranslateY = -offset.Y - (_windowContext.IsPrimary && _windowContext.NowDisplayTitleBar ? 0 : 0) - (float)MovieSeekbarTooltipImage.ActualHeight;
+        MovieSeekbarTooltipContainerTransform.TranslateY = -offset.Y - (float)MovieSeekbarTooltipContainer.ActualHeight;
 
         if (SeekbarFrameTime != videoPosAligned)
         {
@@ -1896,6 +2103,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 _mediaPlayer.PlaybackSession.Position = videoPos;
                 _audioPlayer.PlaybackSession.Position = videoPos;
                 VideoPosition = videoPos;
+                UpdateChapterControls(videoPos);
             }
 
             SeekbarFrameTime = videoPosAligned;
@@ -1999,6 +2207,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 _mediaPlayer.PlaybackSession.Position = videoPos;
                 _audioPlayer.PlaybackSession.Position = videoPos;
                 VideoPosition = videoPos;
+                UpdateChapterControls(videoPos);
 
                 if (_lastPointerDeviceType != PointerDeviceType.Touch && _seekbarFrameReady)
                 {
