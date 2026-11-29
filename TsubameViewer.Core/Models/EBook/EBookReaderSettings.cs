@@ -1,10 +1,71 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Xml;
 using TsubameViewer.Core.Infrastructure;
 using Windows.UI;
 
 namespace TsubameViewer.Core.Models.EBook;
+
+public static class EBookTextPreview
+{
+    public static string GetText(string content, int maxCharacters)
+    {
+        if (maxCharacters <= 0) { return string.Empty; }
+
+        var document = new XmlDocument { XmlResolver = null };
+        document.LoadXml(content);
+        var body = document.GetElementsByTagName("body", "http://www.w3.org/1999/xhtml");
+        var bodyNode = body.Count > 0 ? body[0] : document.GetElementsByTagName("body")[0];
+        if (bodyNode == null) { return string.Empty; }
+
+        var text = new StringBuilder();
+        int characterCount = 0;
+        AppendText(bodyNode, text, maxCharacters, ref characterCount);
+        return text.ToString();
+    }
+
+    static bool AppendText(XmlNode node, StringBuilder text, int maxCharacters, ref int characterCount)
+    {
+        if (node.NodeType == XmlNodeType.Element)
+        {
+            var name = node.LocalName.ToLowerInvariant();
+            if (name == "script" || name == "style" || name == "svg" || name == "rt" || name == "rp" || name == "img" || node.Attributes["hidden"] != null)
+            {
+                return false;
+            }
+
+            foreach (XmlNode child in node.ChildNodes)
+            {
+                if (AppendText(child, text, maxCharacters, ref characterCount)) { return true; }
+            }
+        }
+
+        if (node.NodeType == XmlNodeType.Text || node.NodeType == XmlNodeType.CDATA || node.NodeType == XmlNodeType.SignificantWhitespace || node.NodeType == XmlNodeType.Whitespace)
+        {
+            var value = node.Value;
+            for (int index = 0; index < value.Length; index++)
+            {
+                char character = value[index];
+                if (char.IsWhiteSpace(character))
+                {
+                    continue;
+                }
+
+                if (characterCount >= maxCharacters) { return true; }
+                text.Append(character);
+                if (char.IsHighSurrogate(character) && index + 1 < value.Length && char.IsLowSurrogate(value[index + 1]))
+                {
+                    text.Append(value[++index]);
+                }
+
+                characterCount++;
+                if (characterCount >= maxCharacters) { return true; }
+            }
+        }
+        return false;
+    }
+}
 
 public sealed class EBookReaderSettings : FlagsRepositoryBase
 {

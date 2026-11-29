@@ -627,7 +627,7 @@ public sealed partial class EPubRenderer : UserControl
         {
             using var _ = await _domUpdateLock.LockAsync(default);
 
-            if (!CanGoNext()) { throw new Exception(); }
+            if (!CanGoNext()) { return; }
 
             _innerCurrentPage++;
             CurrentInnerPage = _innerCurrentPage;
@@ -649,7 +649,7 @@ public sealed partial class EPubRenderer : UserControl
         {
             using var _ = await _domUpdateLock.LockAsync(default);
 
-            if (!CanGoPreview()) { throw new Exception(); }
+            if (!CanGoPreview()) { return; }
 
             _innerCurrentPage--;
             CurrentInnerPage = _innerCurrentPage;
@@ -1002,7 +1002,14 @@ return JSON.stringify(Array.from(set));
                     _innerPageScrollPositions.AddRange(pageScrollPositions.ArraySegment);
                     _innerPageCount = _innerPageScrollPositions.Count;
                     _onePageScrollSize = heroPageHeight;
-                    _webViewScrollableSize = pageScrollPositions.Span[^1] + heroPageHeight;
+                    if (pageScrollPositions.Span.Length != 0)
+                    {
+                        _webViewScrollableSize = pageScrollPositions.Span[^1] + heroPageHeight;
+                    }
+                    else
+                    {
+                        _webViewScrollableSize = heroPageHeight;
+                    }
 
                     NowOnlyImageView = false;
                 }
@@ -1071,6 +1078,8 @@ return JSON.stringify(Array.from(set));
 
     async Task SetScrollPositionAsync()
     {
+        if (_innerPageScrollPositions.Count == 0) { return; }
+
         double position = _innerPageScrollPositions[_innerCurrentPage];
         Debug.WriteLine(position);
         // +1してるのはColumn==1かつ縦書き表示時に画像が次ページの上部にはみ出て表示されないようにするため

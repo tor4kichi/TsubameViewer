@@ -509,9 +509,9 @@ public sealed partial class EBookViewerPage : Page, ITitlebarContentAware
     {
         if (((FrameworkElement)sender).IsLoaded == false) { return; }
 
-        if (e.AddedItems.ElementAtOrDefault(0) is EpubLocalTextContentFileRef pageRef)
+        if (e.AddedItems.ElementAtOrDefault(0) is ReadingOrderItemViewModel item)
         {
-            _vm.SetPageAsync(pageRef).FireAndForgetSafe();
+            _vm.SetPageAsync(item.File).FireAndForgetSafe();
         }
     }
 

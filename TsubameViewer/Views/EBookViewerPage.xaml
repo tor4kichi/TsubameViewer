@@ -692,8 +692,8 @@
                 </i:Interaction.Behaviors>
 
               </ListView>
-              <ListView ItemsSource="{x:Bind _vm.CurrentBookReadingOrder, Mode=OneWay}"
-                        SelectedItem="{x:Bind _vm.CurrentPage, Mode=OneWay}"
+              <ListView ItemsSource="{x:Bind _vm.ReadingOrderItems, Mode=OneWay}"
+                        SelectedItem="{x:Bind _vm.SelectedReadingOrderItem, Mode=OneWay}"
                         SelectionChanged="CurrentBookReadingOrder_SelectionChanged"
                         HorizontalAlignment="Stretch"
                         FlowDirection="RightToLeft">
@@ -703,8 +703,17 @@
                              Margin="16 0 0 0" />
                 </ListView.Header>
                 <ListView.ItemTemplate>
-                  <DataTemplate x:DataType="epub:EpubLocalTextContentFileRef">
-                    <TextBlock Text="{x:Bind Key, Converter={StaticResource FilePathToFileNameConverter}}" />
+                  <DataTemplate x:DataType="vm:ReadingOrderItemViewModel">
+                    <StackPanel MaxWidth="280">
+                      <TextBlock Text="{x:Bind File.Key, Converter={StaticResource FilePathToFileNameConverter}}"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{x:Bind Preview}"
+                                 TextTrimming="WordEllipsis"
+                                 Style="{StaticResource CaptionTextBlockStyle}"
+                                 Visibility="{x:Bind HasPreview, Converter={StaticResource TrueToVisibleConverter}}"
+                                 Opacity="0.7"
+                                 MaxLines="2" />
+                    </StackPanel>
                   </DataTemplate>
                 </ListView.ItemTemplate>
               </ListView>

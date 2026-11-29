@@ -62,6 +62,19 @@ public sealed class TocItemViewModel
     public string FilePath => _navItemRef.HtmlContentFileRef?.FilePath ?? "";
 }
 
+public sealed class ReadingOrderItemViewModel
+{
+    public ReadingOrderItemViewModel(EpubLocalTextContentFileRef file, string preview)
+    {
+        File = file;
+        Preview = preview;
+    }
+
+    public EpubLocalTextContentFileRef File { get; }
+    public string Preview { get; }
+    public bool HasPreview => !string.IsNullOrEmpty(Preview);
+}
+
 public sealed partial class EBookViewerPageViewModel : NavigationAwareViewModelBase
 {
     string? _lightThemeCss;
@@ -90,6 +103,16 @@ public sealed partial class EBookViewerPageViewModel : NavigationAwareViewModelB
 
     [ObservableProperty]
     EpubLocalTextContentFileRef? _currentPage;
+
+    partial void OnCurrentPageChanged(EpubLocalTextContentFileRef? value)
+    {
+        SelectedReadingOrderItem = ReadingOrderItems?.FirstOrDefault(x => x.File == value);
+    }
+
+    [ObservableProperty]
+    IReadOnlyList<ReadingOrderItemViewModel>? _readingOrderItems;
+    [ObservableProperty]
+    ReadingOrderItemViewModel? _selectedReadingOrderItem;
 
     [ObservableProperty]
     List<EpubLocalTextContentFileRef>? _currentBookReadingOrder;    
@@ -240,6 +263,8 @@ public sealed partial class EBookViewerPageViewModel : NavigationAwareViewModelB
             _currentBook = null;
             CurrentPage = null;
             CurrentBookReadingOrder = null;
+            ReadingOrderItems = null;
+            SelectedReadingOrderItem = null;
             CoverImage = null;
             CurrentImageIndex = -1;
             InnerCurrentImageIndex = -1;
@@ -935,6 +960,8 @@ public sealed partial class EBookViewerPageViewModel : NavigationAwareViewModelB
         _readingSessionDisposer = null;
         TocItems = null;
         CurrentBookReadingOrder = null;
+        ReadingOrderItems = null;
+        SelectedReadingOrderItem = null;
         TotalReadingItemContentSize = -1;
 
         if (CurrentFolderItem == null) { return; }
@@ -952,6 +979,26 @@ public sealed partial class EBookViewerPageViewModel : NavigationAwareViewModelB
 
         CurrentBook = epubBook;
         CurrentBookReadingOrder = await CurrentBook.GetReadingOrderAsync();
+
+        var readingOrderItems = new List<ReadingOrderItemViewModel>();
+        foreach (var file in CurrentBookReadingOrder)
+        {
+            ct.ThrowIfCancellationRequested();
+            var content = await file.ReadContentAsync();
+            string preview;
+            try
+            {
+                preview = EBookTextPreview.GetText(content, 100);
+            }
+            catch (XmlException ex)
+            {
+                Debug.WriteLine($"Could not extract preview from {file.FilePath}: {ex}");
+                preview = string.Empty;
+            }
+            readingOrderItems.Add(new ReadingOrderItemViewModel(file, preview));
+        }
+        ct.ThrowIfCancellationRequested();
+        ReadingOrderItems = readingOrderItems;
 
         List<EpubNavigationItemRef>? navigations = CurrentBook.GetNavigation();
         if (navigations != null)
