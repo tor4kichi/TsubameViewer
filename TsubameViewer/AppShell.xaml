@@ -710,6 +710,8 @@
         <VisualState>
           <VisualState.StateTriggers>
             <StateTrigger IsActive="{x:Bind NowShowTitlebarInFullScreen, Mode=OneWay}" />
+            <StateTrigger IsActive="{x:Bind NowShowTitlebarInFullScreenAndViewerHidden, Mode=OneWay}" />
+            <StateTrigger IsActive="{x:Bind NowShowTitlebarInFullScreenAndThirdaryVisible, Mode=OneWay}" />
           </VisualState.StateTriggers>
           <VisualState.Storyboard>
             <Storyboard>

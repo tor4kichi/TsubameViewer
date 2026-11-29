@@ -127,6 +127,9 @@ public sealed partial class AppShell : UserControl
         var appView = ApplicationView.GetForCurrentView();
         appView.VisibleBoundsChanged += AppView_VisibleBoundsChanged;
 
+        ViewerFrame.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, ViewerFrame_VisibilityChanged);
+        ThirdaryFrame.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, ViewerFrame_VisibilityChanged);
+
         Loaded += AppShell_Loaded;
 
 
@@ -240,6 +243,24 @@ public sealed partial class AppShell : UserControl
     public static readonly DependencyProperty NowShowTitlebarInFullScreenProperty =
         DependencyProperty.Register(nameof(NowShowTitlebarInFullScreen), typeof(bool), typeof(AppShell), new PropertyMetadata(false));
 
+    public bool NowShowTitlebarInFullScreenAndViewerHidden
+    {
+        get { return (bool)GetValue(NowShowTitlebarInFullScreenAndViewerHiddenProperty); }
+        set { SetValue(NowShowTitlebarInFullScreenAndViewerHiddenProperty, value); }
+    }
+
+    public static readonly DependencyProperty NowShowTitlebarInFullScreenAndViewerHiddenProperty =
+        DependencyProperty.Register(nameof(NowShowTitlebarInFullScreenAndViewerHidden), typeof(bool), typeof(AppShell), new PropertyMetadata(false));
+
+    public bool NowShowTitlebarInFullScreenAndThirdaryVisible
+    {
+        get { return (bool)GetValue(NowShowTitlebarInFullScreenAndThirdaryVisibleProperty); }
+        set { SetValue(NowShowTitlebarInFullScreenAndThirdaryVisibleProperty, value); }
+    }
+
+    public static readonly DependencyProperty NowShowTitlebarInFullScreenAndThirdaryVisibleProperty =
+        DependencyProperty.Register(nameof(NowShowTitlebarInFullScreenAndThirdaryVisible), typeof(bool), typeof(AppShell), new PropertyMetadata(false));
+
 
     void AppView_VisibleBoundsChanged(ApplicationView sender, object args)
     {
@@ -254,11 +275,23 @@ public sealed partial class AppShell : UserControl
         UpdateTitleBarDisplay(sender.IsVisible, appView.IsFullScreenMode);
     }
 
+    void ViewerFrame_VisibilityChanged(DependencyObject sender, DependencyProperty property)
+    {
+        UpdateFullscreenFrameDisplay(ApplicationView.GetForCurrentView().IsFullScreenMode);
+    }
+
 
 
     void UpdateTitleBarDisplay(bool isDisplay, bool isFullScreen)
     {
         NowShowTitlebarInFullScreen = isDisplay && isFullScreen;
+        UpdateFullscreenFrameDisplay(isFullScreen);
+    }
+
+    void UpdateFullscreenFrameDisplay(bool isFullScreen)
+    {
+        NowShowTitlebarInFullScreenAndViewerHidden = isFullScreen && ViewerFrame.Visibility == Visibility.Collapsed;
+        NowShowTitlebarInFullScreenAndThirdaryVisible = isFullScreen && ThirdaryFrame.Visibility == Visibility.Visible;
     }
 
     #region InAppNotification
