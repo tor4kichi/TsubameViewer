@@ -99,6 +99,7 @@ IsReverseImageFliping_MouseWheel = Reverse scrolling pagination
 IsReverseImageFliping_Button = Reverse left/right page feed
 IsReversePageFliping_Swipe = Reverse the swipe direction for page navigation
 GeneralUISettings = General settings
+SettingsJumpToSection = Jump to section
 IsForceEnableXYNavigation = Auto focus content on page open\n (Arrow key/Gamepad)
 ForceXboxAppearanceModeEnabled = Added margin around the window (for large screens)
 OtherSettings = Other settings

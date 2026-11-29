@@ -99,6 +99,7 @@ IsReverseImageFliping_MouseWheel = スクロールのページ送りを逆にす
 IsReverseImageFliping_Button = 左右のページ送りを逆にする
 IsReversePageFliping_Swipe = スワイプのページ送りを逆にする
 GeneralUISettings = 全般設定
+SettingsJumpToSection = 設定項目に移動
 IsForceEnableXYNavigation = ページを開いた時にコンテンツを自動フォーカス\n（方向キー/ゲームパッド向け）
 ForceXboxAppearanceModeEnabled = ウィンドウ周囲に余白を追加（大きい画面向け）
 OtherSettings = その他の設定

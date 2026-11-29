@@ -99,6 +99,7 @@ IsReverseImageFliping_MouseWheel = Pagination à défilement inversée
 IsReverseImageFliping_Button = Inverser la page gauche et droite
 IsReversePageFliping_Swipe = Inverser le sens de défilement par glissement
 GeneralUISettings = Paramètres généraux
+SettingsJumpToSection = Aller à une section
 IsForceEnableXYNavigation = Mise au point automatique du contenu lors de l'ouverture de la page\n (Touches directionnelles/Manette)
 ForceXboxAppearanceModeEnabled = Ajouter des marges autour des fenêtres (pour les grands écrans)
 OtherSettings = Autres paramètres

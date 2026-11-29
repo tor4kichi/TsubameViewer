@@ -99,6 +99,7 @@ IsReverseImageFliping_MouseWheel = 反向滚动分页
 IsReverseImageFliping_Button = 反向左/右翻页
 IsReversePageFliping_Swipe = 将滑动翻页的方向反转
 GeneralUISettings = 常规设置
+SettingsJumpToSection = 跳转到设置项
 IsForceEnableXYNavigation = 在页面打开时自动聚焦内容\ n（箭头键/游戏板）
 ForceXboxAppearanceModeEnabled = 在窗口周围添加边距（对于大屏幕）
 OtherSettings = 其他设置
