@@ -29,6 +29,9 @@ PurchaseAddon_PurchasedThanksMessage = Thank you for your support!
 
 #### PrimaryWindowCoreLayout
 AddNewFolder = Add Folder
+DropFoldersConfirmTitle = Add the dropped folders to the app menu?
+DropFoldersOpenOnce = Open once
+DropFoldersRegisterAndOpen = Add and open
 Import = Import
 RefreshLatest = Refresh page
 Settings = Setting

@@ -29,6 +29,9 @@ PurchaseAddon_PurchasedThanksMessage = ご支援頂きありがとうござい�
 
 #### PrimaryWindowCoreLayout
 AddNewFolder = フォルダを追加
+DropFoldersConfirmTitle = ドロップしたフォルダをアプリのメニューに登録しますか？
+DropFoldersOpenOnce = 今だけ開く
+DropFoldersRegisterAndOpen = 登録して開く
 Import = インポート
 RefreshLatest = ページを更新
 Settings = 設定

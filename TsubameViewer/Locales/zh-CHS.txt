@@ -29,6 +29,9 @@ PurchaseAddon_PurchasedThanksMessage = 感谢您的支持！
 
 #### PrimaryWindowCoreLayout
 AddNewFolder = 新增文件夹
+DropFoldersConfirmTitle = 要将拖放的文件夹添加到应用菜单吗？
+DropFoldersOpenOnce = 仅此次打开
+DropFoldersRegisterAndOpen = 添加并打开
 Import = 导入
 RefreshLatest = 刷新页面
 Settings = 设置

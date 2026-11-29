@@ -1638,6 +1638,42 @@ public sealed partial class AppShell : UserControl
                 if (!e.DataView.Contains(StandardDataFormats.StorageItems)) { return; }
 
                 var dropItems = await e.DataView.GetStorageItemsAsync();
+                var folders = dropItems.OfType<StorageFolder>().ToList();
+                if (folders.Count > 0)
+                {
+                    var dialog = new ContentDialog
+                    {
+                        Title = "DropFoldersConfirmTitle".Translate(),
+                        Content = new ScrollViewer
+                        {
+                            MaxHeight = 200,
+                            Content = new TextBlock
+                            {
+                                Text = string.Join(Environment.NewLine, folders.Select(folder => folder.Path)),
+                                TextWrapping = TextWrapping.Wrap,
+                            },
+                        },
+                        PrimaryButtonText = "DropFoldersOpenOnce".Translate(),
+                        SecondaryButtonText = "DropFoldersRegisterAndOpen".Translate(),
+                        CloseButtonText = "Cancel".Translate(),
+                        DefaultButton = ContentDialogButton.Primary,
+                    };
+                    var result = await dialog.ShowAsync();
+                    if (result == ContentDialogResult.None) { return; }
+
+                    if (result == ContentDialogResult.Secondary)
+                    {
+                        foreach (var folder in folders)
+                        {
+                            if (!_this._vm.SourceStorageItemsRepository.GetParsistantItemsFromCache()
+                                .Any(entry => entry.Path == folder.Path))
+                            {
+                                await _this._vm.SourceStorageItemsRepository.AddItemPersistantAsync(folder, SourceOriginConstants.DragAndDrop);
+                            }
+                        }
+                    }
+                }
+
                 foreach (var storageItem in dropItems)
                 {
                     token = await _this._vm.SourceStorageItemsRepository.AddFileTemporaryAsync(storageItem, SourceOriginConstants.DragAndDrop);
@@ -1645,7 +1681,12 @@ public sealed partial class AppShell : UserControl
                     openStorageItem = storageItem;
                 }
 
-                if (dropItems.Count == 1)
+                if (folders.Count > 0)
+                {
+                    openStorageItem = folders[0];
+                }
+
+                if (dropItems.Count == 1 || folders.Count > 0)
                 {
                     string pageName = "";
                     bool isListupPage = false;

@@ -29,6 +29,9 @@ PurchaseAddon_PurchasedThanksMessage = Merci pour votre soutien !
 
 #### PrimaryWindowCoreLayout
 AddNewFolder = Ajouter un dossier
+DropFoldersConfirmTitle = Ajouter les dossiers déposés au menu de l'application ?
+DropFoldersOpenOnce = Ouvrir une fois
+DropFoldersRegisterAndOpen = Ajouter et ouvrir
 Import = Importer
 RefreshLatest = Actualiser la page
 Settings = Paramètres

@@ -120,9 +120,14 @@ public sealed partial class SourceStorageItemsPage : Page, ITitlebarContentAware
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        
+
         _navigationCt = this.GetCancellationTokenOnNavigatingFrom();
         _isFirstItem = true;
+
+        if (MyPivot.SelectedIndex == 1)
+        {
+            _vm.OpenTempItems();
+        }
 
         _messenger.Register<LatestContentViewUpdateMessage>(this, (r, m) =>
         {
@@ -223,12 +228,10 @@ public sealed partial class SourceStorageItemsPage : Page, ITitlebarContentAware
 
     #endregion
 
-    bool _isInitializeTempItems = false;
     private void MyPivot_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (MyPivot.SelectedIndex == 1 && !_isInitializeTempItems)
+        if (MyPivot.SelectedIndex == 1)
         {
-            _isInitializeTempItems = true;
             _vm.OpenTempItems();
         }
     }

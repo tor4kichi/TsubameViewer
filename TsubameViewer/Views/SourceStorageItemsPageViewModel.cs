@@ -87,6 +87,7 @@ public sealed partial class SourceStorageItemsPageViewModel
     {
         if (message.Value is StorageItemViewModel itemVM)
         {
+            _tempItemsVersion++;
             Folders.Remove(itemVM);
             TempItems.Remove(itemVM);
         }
@@ -118,6 +119,8 @@ public sealed partial class SourceStorageItemsPageViewModel
     private readonly AlbamCreateCommand _albamCreateCommand;
     private readonly FolderContainerTypeManager _folderContainerTypeManager;
     private readonly DisplaySettingsByPathRepository _displaySettingsByPathRepository;
+    private readonly Core.AsyncLock _tempItemsLock = new();
+    private int _tempItemsVersion;
     public ApplicationSettings ApplicationSettings { get; }
     [ObservableProperty]
     bool _foldersInitialized = false;
@@ -161,16 +164,20 @@ public sealed partial class SourceStorageItemsPageViewModel
         _messenger.Register<SourceStorageItemsRepository.SourceStorageItemAddedMessage>(this, (r, m) =>
         {
             var args = m.Value;
-            RemoveItem(args.StorageItem.Path);
-
             var storageItemImageSource = new StorageItemImageSource(args.StorageItem);
             if (m.Value.ListType is SourceStorageItemsRepository.TokenListType.FutureAccessList)
             {
+                if (!FoldersInitialized) { return; }
+                var existing = Folders.Skip(1).FirstOrDefault(x => x.Path.Equals(args.StorageItem.Path, StringComparison.Ordinal));
+                if (existing != null) { Folders.Remove(existing); }
                 // 追加用ボタンの次に配置するための 1
                 Folders.InsertSorted( new StorageItemViewModel(storageItemImageSource, _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository), _comparison);
             }
             else
             {
+                _tempItemsVersion++;
+                var existing = TempItems.FirstOrDefault(x => x.Path.Equals(args.StorageItem.Path, StringComparison.Ordinal));
+                if (existing != null) { TempItems.Remove(existing); }
                 TempItems.Insert(0, new StorageItemViewModel(storageItemImageSource, _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository));
             }
         });
@@ -297,15 +304,25 @@ public sealed partial class SourceStorageItemsPageViewModel
 
     async Task LoadingTempItemsAsync(CancellationToken ct)
     {
+        using var releaser = await _tempItemsLock.LockAsync(ct);
         try
         {
-            TempItems.Clear();
             //if (ApplicationSettings.IsDisplayMostRecentlyUsedList)
             {
-                var items = await _sourceStorageItemsRepository.GetTemporaryItems(ct)
-                    .Select(x => new StorageItemViewModel(new StorageItemImageSource(x.item), _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository))
-                    .ToListAsync(ct);
+                List<StorageItemViewModel> items;
+                int version;
+                do
+                {
+                    version = _tempItemsVersion;
+                    items = await _sourceStorageItemsRepository.GetTemporaryItems(ct)
+                        .Select(x => new StorageItemViewModel(new StorageItemImageSource(x.item), _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository))
+                        .ToListAsync(ct);
+                }
+                while (version != _tempItemsVersion);
+
                 items.Sort(_comparison);
+                items.Reverse();
+                TempItems.Clear();
                 foreach (var item in items)
                 {
                     TempItems.Add(item);
@@ -320,6 +337,7 @@ public sealed partial class SourceStorageItemsPageViewModel
 
     void RemoveItem(string path)
     {
+        _tempItemsVersion++;
         var existInFolders = Folders.Skip(1).FirstOrDefault(x => x.Path.Equals(path, StringComparison.Ordinal));
         if (existInFolders != null)
         {
@@ -354,7 +372,7 @@ public sealed partial class SourceStorageItemsPageViewModel
 
         if (parameter is IImageSource imageSource)
         {
-            var folder = (StorageFolder)((StorageItemImageSource)imageSource).StorageItem;
+            var folder = ((StorageItemImageSource)imageSource).StorageItem;
             var parentSettings = _displaySettingsByPathRepository.GetFileParentSettingsUpStreamToRoot(folder.Path);
             var imagesFolderOpenMode = parentSettings?.ChildImagesFolderOpenMode ?? DisplaySettingsByPathRepository.DefaultChildImagesFolderOpenMode;
             var parameters = PageTransitionHelper.CreatePageParameter(imageSource);
