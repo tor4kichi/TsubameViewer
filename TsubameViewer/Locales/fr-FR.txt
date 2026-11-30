@@ -387,6 +387,7 @@ Search_ApplyScope = Rechercher
 Search_Cancel = Annuler
 Search_Pin = Épingler la recherche
 Search_Unpin = Désépingler la recherche
+Search_Pinned = Recherches épinglées
 Search_Checking = Recherche en cours ; les résultats en cache peuvent être affichés
 Search_Complete = Recherche terminée
 Search_Cancelled = Recherche annulée

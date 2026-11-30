@@ -113,7 +113,7 @@
                                      DataContext="{x:Bind}"
                                      Tag="{x:Bind}"
                                      Tapped="NavigationViewItem_Tapped"
-                                     IsExpanded="False"
+                                     IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
                                      Icon="{Binding Icon}"
                                      FlowDirection="RightToLeft"
                                      ctwu:FrameworkElementExtensions.Cursor="Hand">

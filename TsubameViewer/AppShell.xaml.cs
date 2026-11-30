@@ -681,13 +681,20 @@ public sealed partial class AppShell : UserControl
 
         // アプリメニュー表示の切替
         //MyNavigationView.IsPaneVisible = !MenuPaneHiddenPageTypes.Contains(e.SourcePageType);
+        bool isPinnedSearchMenuItemSelected = false;
         if (MyNavigationView.IsPaneVisible)
         {
             var sourcePageTypeName = e.SourcePageType.Name;
             var currentParameters = GetCurrentNavigationParameter();
 
-            static bool IsCurrentPageMatchMenuItem(MenuItemViewModel menuItemVM, string? parametersPath)
+            static bool IsCurrentPageMatchMenuItem(MenuItemViewModel menuItemVM, string? parametersPath, string? searchId)
             {
+                if (searchId is not null)
+                {
+                    return menuItemVM.Parameters?.TryGetValue("searchId", out string menuItemSearchId) == true
+                        && searchId.Equals(menuItemSearchId, StringComparison.Ordinal);
+                }
+
                 if (menuItemVM.Parameters == null && parametersPath == null)
                 {
                     return true;
@@ -707,20 +714,23 @@ public sealed partial class AppShell : UserControl
             Queue<MenuItemViewModel> queue = new((MyNavigationView.MenuItemsSource as IList<object>).Cast<MenuItemViewModel>());
             string? parameterPathEscaped = null;
             bool hasParameters = currentParameters?.TryGetValue(PageNavigationConstants.GeneralPathKey, out parameterPathEscaped) ?? false;
+            string searchId = "";
+            bool hasSearchId = currentParameters?.TryGetValue("searchId", out searchId) ?? false;
             (string? parametersPath, _) = hasParameters ? PageNavigationConstants.ParseStorageItemId(Uri.UnescapeDataString(parameterPathEscaped)) : (null, null);
             while (queue.TryDequeue(out var menuItemVM))
             {
                 if (menuItemVM.PageType == sourcePageTypeName
-                    && (!hasParameters || IsCurrentPageMatchMenuItem(menuItemVM, parametersPath))
+                    && ((!hasParameters && !hasSearchId) || IsCurrentPageMatchMenuItem(menuItemVM, parametersPath, hasSearchId ? searchId : null))
                     )
                 {
                     MyNavigationView.SelectedItem = menuItemVM;
+                    isPinnedSearchMenuItemSelected = sourcePageTypeName == nameof(SearchResultPage) && hasSearchId;
                     break;
                 }
                 
                 if (sourcePageTypeName == nameof(ImageListupPage)
                     && hasParameters 
-                    && IsCurrentPageMatchMenuItem(menuItemVM, parametersPath)
+                    && IsCurrentPageMatchMenuItem(menuItemVM, parametersPath, hasSearchId ? searchId : null)
                     )
                 {
                     MyNavigationView.SelectedItem = menuItemVM;
@@ -743,8 +753,7 @@ public sealed partial class AppShell : UserControl
         }
 
         // 選択中として表示するメニュー項目
-        if (e.SourcePageType == typeof(SearchResultPage)
-            || frame.BackStack.Any(x => x.SourcePageType == typeof(SearchResultPage)))
+        if (e.SourcePageType == typeof(SearchResultPage) && !isPinnedSearchMenuItemSelected)
         {
             MyNavigationView.SelectedItem = null;
         }
@@ -1803,14 +1812,14 @@ public sealed partial class AppShell : UserControl
 
     private async void MyNavigationView_SelectionChanged(Microsoft.UI.Xaml.Controls.NavigationView sender, Microsoft.UI.Xaml.Controls.NavigationViewSelectionChangedEventArgs args)
     {
-        if (_footerItemsForLeft.Contains(args.SelectedItem))
+        if (_footerItemsForLeft.Contains(args.SelectedItem) || args.SelectedItem is MenuSubItemViewModel)
         {
             await Task.Delay(50);
             MyNavigationView.SelectedItem = _lastSelectedMenuItem;
         }
-        else
+        else if (args.SelectedItem is not null)
         {
-            _lastSelectedMenuItem = MyNavigationView.SelectedItem;
+            _lastSelectedMenuItem = args.SelectedItem;
         }
     }
 
@@ -2006,6 +2015,11 @@ public sealed partial class AppShell : UserControl
     {
         if (sender is Microsoft.UI.Xaml.Controls.NavigationViewItemBase menuItem)
         {
+            if (menuItem.DataContext is MenuSubItemViewModel)
+            {
+                return;
+            }
+
             if (menuItem.DataContext is MenuItemViewModel itemVM)
             {
                 OpenMenuItemAsync(itemVM).FireAndForgetSafe();

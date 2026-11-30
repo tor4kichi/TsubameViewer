@@ -387,6 +387,7 @@ Search_ApplyScope = 検索
 Search_Cancel = キャンセル
 Search_Pin = 検索をピン留め
 Search_Unpin = ピン留めを解除
+Search_Pinned = ピン留め
 Search_Checking = キャッシュを表示しながら検索しています
 Search_Complete = 検索完了
 Search_Cancelled = 検索をキャンセルしました

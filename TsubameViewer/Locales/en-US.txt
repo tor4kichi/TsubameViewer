@@ -387,6 +387,7 @@ Search_ApplyScope = Search
 Search_Cancel = Cancel
 Search_Pin = Pin search
 Search_Unpin = Unpin search
+Search_Pinned = Pinned searches
 Search_Checking = Searching; cached results may be shown
 Search_Complete = Search complete
 Search_Cancelled = Search cancelled

@@ -387,6 +387,7 @@ Search_ApplyScope = 搜索
 Search_Cancel = 取消
 Search_Pin = 固定搜索
 Search_Unpin = 取消固定搜索
+Search_Pinned = 已固定的搜索
 Search_Checking = 正在搜索，可能显示缓存结果
 Search_Complete = 搜索完成
 Search_Cancelled = 搜索已取消

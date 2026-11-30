@@ -44,6 +44,7 @@ public sealed partial class AppShellViewModel
     readonly FolderContainerTypeManager _folderContainerTypeManager;
     readonly DispatcherQueue _dispatcherQueue;
     readonly SearchResultsRepository _searchResultsRepository;
+    readonly ApplicationSettings _applicationSettings;
 
     public List<object> HeaderMenuItems { get; }
     public ObservableCollection<object> MenuItems { get;  }
@@ -67,6 +68,7 @@ public sealed partial class AppShellViewModel
         _messenger = messenger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         ApplicationSettings = applicationSettings;
+        _applicationSettings = applicationSettings;
         RestoreNavigationManager = restoreNavigationManager;
         SourceStorageItemsRepository = sourceStorageItemsRepository;
         _searchResultsRepository = searchResultsRepository;
@@ -135,14 +137,23 @@ public sealed partial class AppShellViewModel
             MenuItems.Add(headerItem);
         }
 
-        foreach (var search in _searchResultsRepository.GetPinned())
+        var pinnedSearches = _searchResultsRepository.GetPinned();
+        if (pinnedSearches.Count > 0)
         {
-            MenuItems.Add(new MenuItemViewModel
+            var pinnedSearchesMenu = new MenuSubItemViewModel(_applicationSettings)
             {
-                PageType = nameof(Views.SearchResultPage),
-                Parameters = new NavigationParameters(("searchId", search.Id)),
-                Title = $"\"{search.Query}\"",
-            });
+                Title = "Search_Pinned".Translate(),
+            };
+            foreach (var search in pinnedSearches)
+            {
+                pinnedSearchesMenu.Items.Add(new MenuItemViewModel
+                {
+                    PageType = nameof(Views.SearchResultPage),
+                    Parameters = new NavigationParameters(("searchId", search.Id)),
+                    Title = $"\"{search.Query}\"",
+                });
+            }
+            MenuItems.Add(pinnedSearchesMenu);
         }
 
         foreach (var entry in SourceStorageItemsRepository.GetParsistantItemsFromCache().AsValueEnumerable().OrderBy(x => x.Order))
@@ -438,6 +449,25 @@ public class MenuItemInvokeActionViewModel
 
 public class MenuSubItemViewModel : MenuItemViewModel
 {
+    private readonly ApplicationSettings _applicationSettings;
+    private bool _isExpanded;
+
+    public MenuSubItemViewModel(ApplicationSettings applicationSettings)
+    {
+        _applicationSettings = applicationSettings;
+        _isExpanded = applicationSettings.IsPinnedSearchesExpanded;
+    }
+
     public ObservableCollection<object> Items { get; } = new();
     public object? Icon { get; set; }
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded == value) { return; }
+            _isExpanded = value;
+            _applicationSettings.IsPinnedSearchesExpanded = value;
+        }
+    }
 }
