@@ -16,7 +16,7 @@ namespace TsubameViewer.Core;
 
 public static class FolderHelper
 {
-    public static async ValueTask<IStorageItem> GetFolderItemFromPath(StorageFolder parent, string subtractPath)
+    public static async ValueTask<IStorageItem> GetFolderItemFromPath(StorageFolder parent, string subtractPath, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(subtractPath) || (subtractPath.Length == 1 && Path.DirectorySeparatorChar == subtractPath[0]))
         {
@@ -27,7 +27,7 @@ public static class FolderHelper
         StorageFolder currentFolder = parent;
         foreach (var descendantName in folderDescendantsNames.SkipLast(1))
         {
-            var child = await currentFolder.TryGetItemAsync(descendantName).AsTask() as StorageFolder;
+            var child = await currentFolder.TryGetItemAsync(descendantName).AsTask(ct) as StorageFolder;
             if (child == null)
             {
                 //throw new Exception("Folder not found. " + Path.Combine(parent.Path, subtractPath));
@@ -37,7 +37,7 @@ public static class FolderHelper
         }
 
         var lastDescendantName = folderDescendantsNames.Last();
-        return await currentFolder.TryGetItemAsync(lastDescendantName).AsTask();
+        return await currentFolder.TryGetItemAsync(lastDescendantName).AsTask(ct);
     }
 
 

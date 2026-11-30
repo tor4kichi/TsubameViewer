@@ -38,10 +38,12 @@ public sealed partial class AppShellViewModel
     , IRecipient<SourceStorageItemMovedOrRenameMessage>
     , IRecipient<SourceStorageItemIgnoringRequestMessage>
     , IRecipient<SourceStorageItemReorderedMessage>
+    , IRecipient<SearchPinsChangedMessage>
 {
     readonly IMessenger _messenger;
     readonly FolderContainerTypeManager _folderContainerTypeManager;
     readonly DispatcherQueue _dispatcherQueue;
+    readonly SearchResultsRepository _searchResultsRepository;
 
     public List<object> HeaderMenuItems { get; }
     public ObservableCollection<object> MenuItems { get;  }
@@ -53,6 +55,7 @@ public sealed partial class AppShellViewModel
         ApplicationSettings applicationSettings,
         NavigationStackRepository restoreNavigationManager,
         SourceStorageItemsRepository sourceStorageItemsRepository,
+        SearchResultsRepository searchResultsRepository,
         FolderContainerTypeManager folderContainerTypeManager,
         SourceChoiceCommand sourceChoiceCommand,
         RefreshNavigationCommand refreshNavigationCommand,
@@ -66,6 +69,7 @@ public sealed partial class AppShellViewModel
         ApplicationSettings = applicationSettings;
         RestoreNavigationManager = restoreNavigationManager;
         SourceStorageItemsRepository = sourceStorageItemsRepository;
+        _searchResultsRepository = searchResultsRepository;
         _folderContainerTypeManager = folderContainerTypeManager;
         SourceChoiceCommand = sourceChoiceCommand;
         SourceChoiceCommand.OpenAfterChoice = true;
@@ -114,6 +118,14 @@ public sealed partial class AppShellViewModel
         RefreshFolderSubItems();
     }
 
+    void IRecipient<SearchPinsChangedMessage>.Receive(SearchPinsChangedMessage message)
+    {
+        if (!_dispatcherQueue.TryEnqueue(RefreshFolderSubItems))
+        {
+            throw new InvalidOperationException("Could not update pinned searches.");
+        }
+    }
+
 
     public void RefreshFolderSubItems()
     {
@@ -121,6 +133,16 @@ public sealed partial class AppShellViewModel
         foreach (var headerItem in HeaderMenuItems)
         {
             MenuItems.Add(headerItem);
+        }
+
+        foreach (var search in _searchResultsRepository.GetPinned())
+        {
+            MenuItems.Add(new MenuItemViewModel
+            {
+                PageType = nameof(Views.SearchResultPage),
+                Parameters = new NavigationParameters(("searchId", search.Id)),
+                Title = $"\"{search.Query}\"",
+            });
         }
 
         foreach (var entry in SourceStorageItemsRepository.GetParsistantItemsFromCache().AsValueEnumerable().OrderBy(x => x.Order))

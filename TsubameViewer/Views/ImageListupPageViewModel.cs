@@ -210,6 +210,7 @@ public sealed partial class ImageListupPageViewModel
 
     private IImageSource? _currentImageSource;
     IImageCollectionContext? _imageCollectionContext;
+    public string? SearchFolderPath => (_imageCollectionContext as FolderImageCollectionContext)?.Folder.Path;
     static readonly Core.AsyncLock _refreshLock = new();
 
     [ObservableProperty]

@@ -631,6 +631,93 @@ public sealed class SourceStorageItemsRepository
             .Where(x => x.TokenListType == TokenListType.FutureAccessList);
     }
 
+    private static readonly SemaphoreSlim SearchConcurrency = new(2, 2);
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> SearchVolumes = new(StringComparer.OrdinalIgnoreCase);
+
+    public async Task<IStorageItem> ResolveSearchItemAsync(string path, CancellationToken ct)
+    {
+        var entries = _tokenToPathRepository.ReadAllItems()
+            .Where(x => string.Equals(path, x.Path, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(x.Path.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(x => x.Path.Length).ToArray();
+        foreach (var entry in entries)
+        {
+            ct.ThrowIfCancellationRequested();
+            IStorageItem root;
+            try
+            {
+                root = entry.TokenListType == TokenListType.FutureAccessList
+                    ? await StorageApplicationPermissions.FutureAccessList.GetItemAsync(entry.Token).AsTask(ct).ConfigureAwait(false)
+                    : await StorageApplicationPermissions.MostRecentlyUsedList.GetItemAsync(entry.Token).AsTask(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException)
+            {
+                Debug.WriteLine(ex);
+                continue;
+            }
+            if (string.Equals(root.Path, path, StringComparison.OrdinalIgnoreCase))
+            {
+                return root;
+            }
+            if (root is StorageFolder folder && path.StartsWith(root.Path.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+            {
+                var item = await FolderHelper.GetFolderItemFromPath(folder, path.Substring(root.Path.TrimEnd('\\').Length), ct).ConfigureAwait(false);
+                if (item is not null)
+                {
+                    return item;
+                }
+            }
+        }
+        ct.ThrowIfCancellationRequested();
+        throw new FileNotFoundException("Search item is unavailable or no longer accessible.", path);
+    }
+
+    public async Task<List<IStorageItem>> SearchFolderAsync(string path, string keyword, CancellationToken ct, IProgress<IStorageItem>? progress = null)
+    {
+        var volume = Path.GetPathRoot(path);
+        var volumeLock = SearchVolumes.GetOrAdd(string.IsNullOrEmpty(volume) ? "<unknown>" : volume, _ => new SemaphoreSlim(1, 1));
+        await volumeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await SearchConcurrency.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                var item = await ResolveSearchItemAsync(path, ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                if (item is not StorageFolder folder)
+                {
+                    throw new DirectoryNotFoundException(path);
+                }
+
+                var results = new List<IStorageItem>();
+                if (folder.Name.Contains(keyword))
+                {
+                    results.Add(folder);
+                    progress?.Report(folder);
+                }
+                var options = new QueryOptions(CommonFileQuery.DefaultQuery, SupportedFileTypesHelper.GetAllSupportedFileExtensions())
+                {
+                    ApplicationSearchFilter = $"System.FileName:\"*{keyword}*\"",
+                    FolderDepth = FolderDepth.Deep,
+                };
+                await foreach (var result in folder.CreateItemQueryWithOptions(options).ToAsyncEnumerable(ct).WithCancellation(ct))
+                {
+                    results.Add(result);
+                    progress?.Report(result);
+                }
+                return results;
+            }
+            finally
+            {
+                SearchConcurrency.Release();
+            }
+        }
+        finally
+        {
+            volumeLock.Release();
+        }
+    }
+
     public async IAsyncEnumerable<IStorageItem> SearchAsync(string keyword, [EnumeratorCancellation] CancellationToken ct)
     {
         static IAsyncEnumerable<IStorageItem> SearchInFolder(StorageFolder folder, QueryOptions queryOptions, CancellationToken ct)

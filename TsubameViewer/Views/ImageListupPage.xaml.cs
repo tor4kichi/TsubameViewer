@@ -802,14 +802,25 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         _messenger.Send(new InPageSearchRequestMessage(sender.Text));
         if (!sender.Items.Any())
         {
-            sender.ItemsSource = new object[1] { new { Name = "Search_FromAll".Translate() } };
+            sender.ItemsSource = new object[1] { new { Name = (_vm.SearchFolderPath is null ? "Search_FromAll" : "Search_CurrentFolder").Translate() } };
         }
         sender.IsSuggestionListOpen = !string.IsNullOrWhiteSpace(sender.Text);
     }
 
-    void AutoSuggestBox_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
+    async void AutoSuggestBox_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
     {
-        _searchContext?.SearchQuerySubmitCommand.Execute(sender.Text);
+        if (string.IsNullOrWhiteSpace(sender.Text))
+        {
+            return;
+        }
+        if (_vm.SearchFolderPath is string path)
+        {
+            await _messenger.NavigateAsync(nameof(SearchResultPage), isForgetNavigation: true, ("q", sender.Text), ("folder", path));
+        }
+        else
+        {
+            _searchContext?.SearchQuerySubmitCommand.Execute(sender.Text);
+        }
     }
 
     void AutoSuggestBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)

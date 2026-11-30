@@ -587,6 +587,7 @@ public sealed partial class FolderListupPageViewModel
     bool IsIndexAccessListingEnabled => (_imageCollectionContext?.IsSupportFolderOrArchiveFilesIndexAccess ?? false);
 
     IImageCollectionContext? _imageCollectionContext;
+    public string? SearchFolderPath => (_imageCollectionContext as FolderImageCollectionContext)?.Folder.Path;
 
     async Task ResetContent(string path, string pageName, CancellationToken ct)
     {

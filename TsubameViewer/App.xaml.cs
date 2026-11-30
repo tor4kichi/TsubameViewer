@@ -152,6 +152,7 @@ sealed partial class App : Application
         container.Register<NavigationStackRepository>(reuse: Reuse.Singleton);
         container.Register<LastIntractItemRepository>(reuse: Reuse.Singleton);
         container.Register<RecentlyAccessRepository>(reuse: Reuse.Singleton);
+        container.Register<SearchResultsRepository>(reuse: Reuse.Singleton);
         container.Register<ThumbnailImageManager>(
             reuse: Reuse.Singleton,
             made: Parameters.Of.Type<Func<LiteDatabase>>(serviceKey: "TemporaryDb")
