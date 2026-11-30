@@ -10,6 +10,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Diagnostics;
 using TsubameViewer.Contracts.Notification;
 using TsubameViewer.Core;
@@ -83,6 +84,15 @@ public sealed partial class SearchResultPage : Page, ITitlebarContentAware
     {
         _navigationCt = this.GetCancellationTokenOnNavigatingFrom();
 
+        _messenger.Register<RequestConnectedAnimationMessage>(this, (r, m) =>
+        {
+            var itemVM = _vm.SearchResultItems
+                .SelectMany(x => x.Items)
+                .FirstOrDefault(x => x.Path.Equals(m.TargetItemPath, StringComparison.Ordinal));
+            var container = itemVM is null ? null : FoldersAdaptiveGridView.ContainerFromItem(itemVM);
+            m.Reply(Task.FromResult<UIElement?>(container as UIElement));
+        });
+
         _messenger.Register<LatestContentViewUpdateMessage>(this, (r, m) =>
         {
             var itemVM = _vm.SearchResultItems.SelectMany(x => x.Items).FirstOrDefault(x => x.Path.Equals(m.Value, StringComparison.Ordinal));
@@ -93,6 +103,7 @@ public sealed partial class SearchResultPage : Page, ITitlebarContentAware
 
     protected override void OnNavigatingFrom(NavigatingCancelEventArgs e)
     {
+        _messenger.Unregister<RequestConnectedAnimationMessage>(this);
         _messenger.Unregister<LatestContentViewUpdateMessage>(this);
         base.OnNavigatingFrom(e);
     }
