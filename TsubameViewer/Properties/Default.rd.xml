@@ -22,6 +22,8 @@
       すべてのアセンブリに適用されます。アスタリスクはワイルドカードではありません。
     -->
     <Assembly Name="*Application*" Dynamic="Required All" />
+    <!-- The unused PdfPig layout exporter cannot be processed by the .NET Native XML serializer generator. -->
+    <Assembly Name="UglyToad.PdfPig.DocumentLayoutAnalysis" Dynamic="Excluded" XmlSerializer="Excluded" />
     
     <!--ここに、アプリケーション固有ランタイム ディレクティブを追加します。-->
 
