@@ -217,6 +217,7 @@
     <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform">
       <Version>6.2.14</Version>
     </PackageReference>
+    <PackageReference Include="PdfPig" Version="0.1.15" />
     <PackageReference Include="PDFtoImage">
       <Version>4.1.1</Version>
     </PackageReference>

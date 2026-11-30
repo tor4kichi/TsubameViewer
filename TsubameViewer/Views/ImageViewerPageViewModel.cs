@@ -62,6 +62,8 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
     private IImageSource _currentImageSource;
     private IImageCollectionContext _imageCollectionContext;
 
+    public string PageFolderSelectorToolTip => (_imageCollectionContext is PdfImageCollectionContext ? "Toc" : "CurrentFolder_InArchive").Translate();
+
     CancellationTokenSource? _imageLoadingCts;
 
     // View側の画像読み込みと共有する
@@ -182,7 +184,8 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
         set { SetProperty(ref _pageFolderName, value); }
     }
 
-    private string[] _pageFolderNames;
+    private string[] _pageFolderNames = Array.Empty<string>();
+    private readonly Dictionary<string, PdfBookmarkImageSource> _pdfPageFolders = new();
     public string[] PageFolderNames
     {
         get { return _pageFolderNames; }
@@ -372,6 +375,9 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
         _currentImageSource = null;
         (_imageCollectionContext as IDisposable)?.Dispose();
         _imageCollectionContext = null;
+        OnPropertyChanged(nameof(PageFolderSelectorToolTip));
+        _pdfPageFolders.Clear();
+        PageFolderNames = Array.Empty<string>();
         _imageLoadingCts?.Cancel();
         _imageLoadingCts?.Dispose();
         _imageLoadingCts = null;
@@ -409,6 +415,9 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
         {
             (_imageCollectionContext as IDisposable)?.Dispose();
             _imageCollectionContext = null;
+            OnPropertyChanged(nameof(PageFolderSelectorToolTip));
+            _pdfPageFolders.Clear();
+            PageFolderNames = Array.Empty<string>();
             Page1Name = null;
             Title = null;
             PageFolderName = null;
@@ -440,6 +449,7 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
 
                     _currentImageSource = imageSource;
                     _imageCollectionContext = imageCollectionContext;
+                    OnPropertyChanged(nameof(PageFolderSelectorToolTip));
 
                     Title = _imageCollectionContext.Name;
                     DisplaySortTypeInheritancePath = null;
@@ -864,33 +874,50 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
             Debug.WriteLine(TimeProvider.System.GetElapsedTime(time));
         }
 
-        DispatcherQueue.GetForCurrentThread().EnqueueAsync(async () => 
+        DispatcherQueue.GetForCurrentThread().EnqueueAsync(async () =>
         {
-            if (await imageCollectionContext.IsExistFolderOrArchiveFileAsync(ct))
+            try
             {
-                var folders = await imageCollectionContext.GetLeafFoldersAsync(ct).ToListAsync(ct);
-                if (folders.Count <= 1)
+                var isPdf = imageCollectionContext is PdfImageCollectionContext;
+                var folders = isPdf || await imageCollectionContext.IsExistFolderOrArchiveFileAsync(ct)
+                    ? await imageCollectionContext.GetLeafFoldersAsync(ct).ToListAsync(ct)
+                    : new List<IImageSource>();
+                ct.ThrowIfCancellationRequested();
+                if (_imageCollectionContext != imageCollectionContext) { return; }
+
+                if (isPdf)
                 {
-                    PageFolderNames = new string[0];
+                    _pdfPageFolders.Clear();
+                    var names = new List<string>();
+                    foreach (var bookmark in folders.OfType<PdfBookmarkImageSource>())
+                    {
+                        var baseName = string.IsNullOrWhiteSpace(bookmark.Name) ? (bookmark.PageIndex + 1).ToString() : bookmark.Name;
+                        var name = baseName;
+                        var suffix = 2;
+                        while (_pdfPageFolders.ContainsKey(name)) { name = $"{baseName} ({suffix++})"; }
+                        _pdfPageFolders.Add(name, bookmark);
+                        names.Add(name);
+                    }
+                    _nowPageFolderNameChanging = true;
+                    try
+                    {
+                        PageFolderNames = names.ToArray();
+                        UpdatePdfPageFolderName(CurrentImageIndex);
+                    }
+                    finally { _nowPageFolderNameChanging = false; }
                 }
                 else
                 {
-                    PageFolderNames = folders.Select(x =>
-                    {
-                        if (x is ArchiveDirectoryImageSource archiveDirectory)
-                        {
-                            return archiveDirectory.Name.TrimEnd(SeparateChars);
-                        }
-                        else
-                        {
-                            return x.Name.TrimEnd(SeparateChars);
-                        }
-                    }).ToArray();
+                    PageFolderNames = folders.Count <= 1
+                        ? Array.Empty<string>()
+                        : folders.Select(x => x.Name.TrimEnd(SeparateChars)).ToArray();
                 }
             }
-            else
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+            catch (Exception ex)
             {
-                PageFolderNames = new string[0];
+                if (_imageCollectionContext == imageCollectionContext) { App.Current.HandleException(ex); }
+                else { Debug.WriteLine(ex); }
             }
         }, DispatcherQueuePriority.Low).FireAndForgetSafe();
 
@@ -916,6 +943,22 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
     #region Image Display with Cache
 
     bool _nowPageFolderNameChanging = false;
+
+    void UpdatePdfPageFolderName(int pageIndex)
+    {
+        string selectedName = null;
+        foreach (var name in PageFolderNames)
+        {
+            if (_pdfPageFolders.TryGetValue(name, out var bookmark)
+                && bookmark.PageIndex == pageIndex)
+            {
+                selectedName = name;
+                break;
+            }
+        }
+        PageFolderName = selectedName;
+    }
+
     void UpdateDisplayName(IImageSource[] imageSources)
     {
         _nowPageFolderNameChanging = true;
@@ -936,6 +979,10 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
                 else
                 {
                     Page1Name = imageSource.Name;
+                    if (imageSource is PdfPageImageSource)
+                    {
+                        UpdatePdfPageFolderName(CurrentImageIndex);
+                    }
                 }
             }
 
@@ -1418,6 +1465,15 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
     {
         if (string.IsNullOrEmpty(pageName)) { return; }
         if (_nowPageFolderNameChanging) { return; }
+
+        if (_imageCollectionContext is PdfImageCollectionContext)
+        {
+            if (_pdfPageFolders.TryGetValue(pageName, out var bookmark))
+            {
+                await ResetImageIndex(bookmark.PageIndex);
+            }
+            return;
+        }
 
         var ct = _navigationCt;
         //using (_imageLoadingLock.LockAsync(ct))

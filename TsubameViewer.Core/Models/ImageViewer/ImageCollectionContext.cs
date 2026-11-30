@@ -9,6 +9,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,6 +26,8 @@ using Windows.System;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
 using ZLinq;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.Outline;
 #nullable enable
 namespace TsubameViewer.Core.Models.ImageViewer;
 
@@ -1206,9 +1209,33 @@ public sealed class PdfImageCollectionContext : IImageCollectionContext
         return AsyncEnumerable.Empty<IImageSource>();
     }
 
-    public IAsyncEnumerable<IImageSource> GetLeafFoldersAsync(CancellationToken ct)
+    public async IAsyncEnumerable<IImageSource> GetLeafFoldersAsync([EnumeratorCancellation] CancellationToken ct)
     {
-        return AsyncEnumerable.Empty<IImageSource>();
+        using var stream = await _pdfImageCollection.File.OpenStreamForReadAsync();
+        var roots = await Task.Run<IReadOnlyList<BookmarkNode>>(() =>
+        {
+            using var document = PdfDocument.Open(stream);
+            return document.TryGetBookmarks(out var bookmarks, allowContainerNode: true)
+                ? bookmarks.Roots : Array.Empty<BookmarkNode>();
+        }, ct);
+
+        var pageCount = await _pdfImageCollection.GetImageCountAsync(ct);
+        var pending = new Stack<(BookmarkNode Node, string Prefix)>();
+        foreach (var root in roots.Reverse()) { pending.Push((root, string.Empty)); }
+        while (pending.Count > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            var (node, prefix) = pending.Pop();
+            var title = string.IsNullOrEmpty(prefix) ? node.Title : prefix + " / " + node.Title;
+            foreach (var child in node.Children.Reverse()) { pending.Push((child, title)); }
+            if (node is DocumentBookmarkNode bookmark
+                && bookmark is not ExternalBookmarkNode and not EmbeddedBookmarkNode
+                && bookmark.PageNumber > 0 && bookmark.PageNumber <= pageCount)
+            {
+                var image = await _pdfImageCollection.GetImageAtAsync(bookmark.PageNumber - 1, FileSortType.None, ct);
+                yield return new PdfBookmarkImageSource(title, (PdfPageImageSource)image);
+            }
+        }
     }
 
     public IAsyncEnumerable<IImageSource> GetAllImageFilesAsync(CancellationToken ct)
