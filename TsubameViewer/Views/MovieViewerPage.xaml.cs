@@ -376,6 +376,9 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
     [ObservableProperty]
     bool _isDisplayControlUI;
 
+    bool ShowFullScreenControls(bool isFullScreen, bool isDisplayControlUI)
+        => isFullScreen && isDisplayControlUI;
+
     bool? _nextIsDisplayControlUI;
     DispatcherQueueTimer? _mouseCursorAutoHideTimer;
 
