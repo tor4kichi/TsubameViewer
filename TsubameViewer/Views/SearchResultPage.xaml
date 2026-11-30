@@ -118,10 +118,6 @@
                                 Click="SortCreatedAscending_Click" />
                 <MenuFlyoutItem Text="{i18nExt:Localize Key=Search_CreatedDescending}"
                                 Click="SortCreatedDescending_Click" />
-                <MenuFlyoutItem Text="{i18nExt:Localize Key=Search_ModifiedAscending}"
-                                Click="SortModifiedAscending_Click" />
-                <MenuFlyoutItem Text="{i18nExt:Localize Key=Search_ModifiedDescending}"
-                                Click="SortModifiedDescending_Click" />
               </MenuFlyout>
             </DropDownButton.Flyout>
           </DropDownButton>

@@ -122,7 +122,7 @@ namespace TsubameViewer.Core.Test
         }
 
         [TestMethod]
-        public void PinnedSearchSortAndModifiedDatePersist()
+        public void PinnedSearchSortPersists()
         {
             using (var db = new LiteDatabase(new MemoryStream()))
             {
@@ -131,37 +131,26 @@ namespace TsubameViewer.Core.Test
                 var second = repo.GetOrCreate("video", SearchScopeKind.AllRegisteredFolders, new string[0]);
                 repo.SetPinned(first.Id, true, SearchSortOrder.CreatedAscending);
                 repo.SetPinned(second.Id, true, SearchSortOrder.TitleDescending);
-                repo.SetSortOrder(first.Id, SearchSortOrder.ModifiedDescending);
-                var date = new DateTimeOffset(2025, 1, 2, 3, 4, 5, TimeSpan.Zero);
+                repo.SetSortOrder(first.Id, SearchSortOrder.CreatedDescending);
                 repo.ReplaceRootResults(first.Id, @"C:\Books", new[] { new CachedSearchResult { Path = @"C:\Books\a.zip" } });
                 repo.ReplaceRootResults(first.Id, @"C:\Books\nested", new[] { new CachedSearchResult { Path = @"C:\Books\a.zip" } });
-                repo.UpdateModifiedDate(first.Id, @"c:\books\A.zip", date);
 
                 var reopened = new SearchResultsRepository(db);
-                Assert.AreEqual(SearchSortOrder.ModifiedDescending, reopened.Get(first.Id).SortOrder);
+                Assert.AreEqual(SearchSortOrder.CreatedDescending, reopened.Get(first.Id).SortOrder);
                 Assert.AreEqual(SearchSortOrder.TitleDescending, reopened.Get(second.Id).SortOrder);
-                Assert.IsTrue(reopened.GetResults(first.Id).All(x => x.DateModified == date));
+                Assert.AreEqual(2, reopened.GetResults(first.Id).Count);
             }
         }
 
         [TestMethod]
-        public void SearchSortUsesRequestedDatesAndPlacesUnknownModifiedDatesLast()
+        public void SearchSortUsesCreatedDatesAndTitles()
         {
             var old = new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
             var recent = old.AddDays(1);
-            foreach (var order in new[] { SearchSortOrder.CreatedAscending, SearchSortOrder.ModifiedAscending })
-            {
-                Assert.IsTrue(SearchSortComparer.Compare(order, "z", "z", old, old, "a", "a", recent, recent) < 0);
-            }
-            foreach (var order in new[] { SearchSortOrder.CreatedDescending, SearchSortOrder.ModifiedDescending })
-            {
-                Assert.IsTrue(SearchSortComparer.Compare(order, "z", "z", old, old, "a", "a", recent, recent) > 0);
-            }
-            foreach (var order in new[] { SearchSortOrder.ModifiedAscending, SearchSortOrder.ModifiedDescending })
-            {
-                Assert.IsTrue(SearchSortComparer.Compare(order, "a", "a", old, null, "z", "z", old, recent) > 0);
-            }
-            Assert.IsTrue(SearchSortComparer.Compare(SearchSortOrder.TitleDescending, "a", "a", old, null, "z", "z", old, null) > 0);
+            Assert.IsTrue(SearchSortComparer.Compare(SearchSortOrder.CreatedAscending, "z", "z", old, "a", "a", recent) < 0);
+            Assert.IsTrue(SearchSortComparer.Compare(SearchSortOrder.CreatedDescending, "z", "z", old, "a", "a", recent) > 0);
+            Assert.IsTrue(SearchSortComparer.Compare(SearchSortOrder.TitleDescending, "a", "a", old, "z", "z", old) > 0);
         }
+
     }
 }

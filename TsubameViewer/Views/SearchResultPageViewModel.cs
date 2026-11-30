@@ -8,7 +8,6 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
 using System.Threading.Tasks;
 using TsubameViewer.Contracts.Notification;
@@ -63,10 +62,9 @@ public sealed partial class SearchResultPageViewModel
     int _searchVersion;
     SearchSortOrder _sortOrder;
     readonly Dictionary<string, DateTimeOffset> _createdDates = new(StringComparer.OrdinalIgnoreCase);
-    readonly Dictionary<string, DateTimeOffset> _modifiedDates = new(StringComparer.OrdinalIgnoreCase);
-    readonly HashSet<string> _metadataRequested = new(StringComparer.OrdinalIgnoreCase);
-    static readonly SemaphoreSlim _metadataConcurrency = new(2, 2);
-    bool _metadataFailureNotified;
+    readonly Dictionary<string, ItemsGroupedByFolderViewModel> _resultGroups = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, IStorageItemViewModel> _resultItems = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, HashSet<string>> _resultMembership = new(StringComparer.OrdinalIgnoreCase);
 
     public SavedSearch? CurrentSearch => _currentSearch;
     public IEnumerable<string> RegisteredFolders => _sourceStorageItemsRepository.GetParsistantItemsFromCache().OrderBy(x => x.Order).Select(x => x.Path);
@@ -167,11 +165,21 @@ public sealed partial class SearchResultPageViewModel
         _searchCts?.Dispose();
         _searchCts = CancellationTokenSource.CreateLinkedTokenSource(_navigationCt);
         var version = ++_searchVersion;
+        var sameSearch = _currentSearch?.Id == search.Id;
+        if (!sameSearch)
+        {
+            foreach (var item in _resultItems.Values)
+            {
+                item.StopImageLoading();
+            }
+            SearchResultItems.Clear();
+            _resultGroups.Clear();
+            _resultItems.Clear();
+            _resultMembership.Clear();
+            _createdDates.Clear();
+            HitCount = 0;
+        }
         _currentSearch = search;
-        _createdDates.Clear();
-        _modifiedDates.Clear();
-        _metadataRequested.Clear();
-        _metadataFailureNotified = false;
         if (search.IsPinned)
         {
             SetSortState(search.SortOrder);
@@ -180,7 +188,7 @@ public sealed partial class SearchResultPageViewModel
         ScopeDescription = search.Scope == SearchScopeKind.AllRegisteredFolders
             ? "Search_AllRegistered".Translate() : string.Join(", ", search.Paths);
         PinLabel = (search.IsPinned ? "Search_Unpin" : "Search_Pin").Translate();
-        ProcessSearchQueryAsync(search, version, _searchCts.Token).FireAndForgetSafe();
+        ProcessSearchQueryAsync(search, version, sameSearch, _searchCts.Token).FireAndForgetSafe();
     }
 
     public void TogglePin()
@@ -212,62 +220,6 @@ public sealed partial class SearchResultPageViewModel
         }
     }
 
-    void RequestModifiedDate(IStorageItemViewModel item)
-    {
-        if (_currentSearch is null || _searchCts is null || !_metadataRequested.Add(item.Path))
-        {
-            return;
-        }
-        LoadModifiedDateAsync(item, _currentSearch.Id, _searchVersion, _searchCts.Token).FireAndForgetSafe();
-    }
-
-    async Task LoadModifiedDateAsync(IStorageItemViewModel item, string searchId, int version, CancellationToken ct)
-    {
-        try
-        {
-            await _metadataConcurrency.WaitAsync(ct);
-            DateTimeOffset modified;
-            try
-            {
-                var storageItem = item.Item?.StorageItem ?? await _sourceStorageItemsRepository.ResolveSearchItemAsync(item.Path, ct);
-                modified = (await storageItem.GetBasicPropertiesAsync().AsTask(ct)).DateModified;
-            }
-            finally
-            {
-                _metadataConcurrency.Release();
-            }
-            ct.ThrowIfCancellationRequested();
-            if (version != _searchVersion)
-            {
-                return;
-            }
-            _modifiedDates[item.Path] = modified;
-            _searchResultsRepository.UpdateModifiedDate(searchId, item.Path, modified);
-            if (IsModifiedSort)
-            {
-                var parent = Path.GetDirectoryName(item.Path) ?? item.Path;
-                var group = SearchResultItems.FirstOrDefault(x => string.Equals(x.FolderPath, parent, StringComparison.OrdinalIgnoreCase));
-                var current = group?.Items.FirstOrDefault(x => string.Equals(x.Path, item.Path, StringComparison.OrdinalIgnoreCase));
-                if (group is not null && current is not null)
-                {
-                    RepositionItem(group.Items, current);
-                }
-            }
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            if (version == _searchVersion && !ct.IsCancellationRequested && !_metadataFailureNotified)
-            {
-                _metadataFailureNotified = true;
-                _messenger.SendShowTextNotificationMessage("Search_ModifiedDateFailed".Translate(item.Path));
-            }
-        }
-    }
-
     void RepositionItem(ObservableCollection<IStorageItemViewModel> collection, IStorageItemViewModel item)
     {
         int oldIndex = collection.IndexOf(item);
@@ -287,7 +239,8 @@ public sealed partial class SearchResultPageViewModel
 
     public void SetSortOrder(SearchSortOrder order)
     {
-        if (order == SearchSortOrder.None || !Enum.IsDefined(typeof(SearchSortOrder), order))
+        if (order is not (SearchSortOrder.TitleAscending or SearchSortOrder.TitleDescending
+            or SearchSortOrder.CreatedAscending or SearchSortOrder.CreatedDescending))
         {
             throw new ArgumentOutOfRangeException(nameof(order));
         }
@@ -301,17 +254,8 @@ public sealed partial class SearchResultPageViewModel
         foreach (var group in SearchResultItems)
         {
             SortCollection(group.Items, CompareItems);
-            if (IsModifiedSort)
-            {
-                foreach (var item in group.Items.ToArray())
-                {
-                    RequestModifiedDate(item);
-                }
-            }
         }
     }
-
-    bool IsModifiedSort => _sortOrder is SearchSortOrder.ModifiedAscending or SearchSortOrder.ModifiedDescending;
 
     void SetSortState(SearchSortOrder order)
     {
@@ -322,8 +266,6 @@ public sealed partial class SearchResultPageViewModel
             SearchSortOrder.TitleDescending => "FileSortType.TitleDecending".Translate(),
             SearchSortOrder.CreatedAscending => "Search_CreatedAscending".Translate(),
             SearchSortOrder.CreatedDescending => "Search_CreatedDescending".Translate(),
-            SearchSortOrder.ModifiedAscending => "Search_ModifiedAscending".Translate(),
-            SearchSortOrder.ModifiedDescending => "Search_ModifiedDescending".Translate(),
             _ => "Sort_Unselected".Translate(),
         };
     }
@@ -338,10 +280,8 @@ public sealed partial class SearchResultPageViewModel
     {
         var leftCreated = _createdDates.TryGetValue(left.Path, out var createdLeft) ? createdLeft : left.DateCreated;
         var rightCreated = _createdDates.TryGetValue(right.Path, out var createdRight) ? createdRight : right.DateCreated;
-        DateTimeOffset? leftModified = _modifiedDates.TryGetValue(left.Path, out var modifiedLeft) ? modifiedLeft : null;
-        DateTimeOffset? rightModified = _modifiedDates.TryGetValue(right.Path, out var modifiedRight) ? modifiedRight : null;
-        return SearchSortComparer.Compare(_sortOrder, left.Name, left.Path, leftCreated, leftModified,
-            right.Name, right.Path, rightCreated, rightModified);
+        return SearchSortComparer.Compare(_sortOrder, left.Name, left.Path, leftCreated,
+            right.Name, right.Path, rightCreated);
     }
 
     void InsertSorted<T>(ObservableCollection<T> collection, T item, Comparison<T> comparison)
@@ -382,13 +322,24 @@ public sealed partial class SearchResultPageViewModel
         }
     }
 
-    async Task ProcessSearchQueryAsync(SavedSearch search, int version, CancellationToken ct)
+    async Task ProcessSearchQueryAsync(SavedSearch search, int version, bool sameSearch, CancellationToken ct)
     {
-        var groups = new Dictionary<string, ItemsGroupedByFolderViewModel>(StringComparer.OrdinalIgnoreCase);
-        var items = new Dictionary<string, IStorageItemViewModel>(StringComparer.OrdinalIgnoreCase);
-        var membership = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-        SearchResultItems.Clear();
-        HitCount = 0;
+        var groups = _resultGroups;
+        var items = _resultItems;
+        var membership = _resultMembership;
+
+        void RemoveItem(string path)
+        {
+            var old = items[path];
+            var parent = Path.GetDirectoryName(path) ?? path;
+            var group = groups[parent];
+            old.StopImageLoading();
+            group.Items.Remove(old);
+            if (group.Items.Count == 0) { groups.Remove(parent); SearchResultItems.Remove(group); }
+            membership.Remove(path);
+            items.Remove(path);
+            _createdDates.Remove(path);
+        }
 
         void AddItem(string root, IStorageItemViewModel item)
         {
@@ -400,18 +351,6 @@ public sealed partial class SearchResultPageViewModel
             itemRoots.Add(root);
             if (items.TryGetValue(item.Path, out var existing))
             {
-                if (existing is CachedSearchItemViewModel && item is not CachedSearchItemViewModel)
-                {
-                    var existingGroup = groups[Path.GetDirectoryName(item.Path) ?? item.Path];
-                    var index = existingGroup.Items.IndexOf(existing);
-                    existing.StopImageLoading();
-                    existingGroup.Items[index] = item;
-                    items[item.Path] = item;
-                    if (_sortOrder != SearchSortOrder.None)
-                    {
-                        RepositionItem(existingGroup.Items, item);
-                    }
-                }
                 return;
             }
             var dirPath = Path.GetDirectoryName(item.Path) ?? item.Path;
@@ -423,18 +362,29 @@ public sealed partial class SearchResultPageViewModel
             }
             items.Add(item.Path, item);
             InsertSorted(group.Items, item, CompareItems);
-            if (IsModifiedSort)
-            {
-                RequestModifiedDate(item);
-            }
             HitCount = items.Count;
         }
 
         void AddStorageItem(string root, IStorageItem entry)
         {
             _createdDates[entry.Path] = entry.DateCreated;
-            if (items.TryGetValue(entry.Path, out var existing) && existing is not CachedSearchItemViewModel)
+            if (items.TryGetValue(entry.Path, out var existing))
             {
+                if ((existing.Type == StorageItemTypes.Folder) != (entry is StorageFolder)
+                    || existing.DateCreated != entry.DateCreated)
+                {
+                    var parent = Path.GetDirectoryName(entry.Path) ?? entry.Path;
+                    var group = groups[parent];
+                    var replacement = ConvertStorageItemViewModel(entry);
+                    var index = group.Items.IndexOf(existing);
+                    existing.StopImageLoading();
+                    group.Items[index] = replacement;
+                    items[entry.Path] = existing = replacement;
+                }
+                else if (existing is CachedSearchItemViewModel cached)
+                {
+                    cached.SetStorageItemIfNeeded(entry);
+                }
                 AddItem(root, existing);
                 if (_sortOrder is SearchSortOrder.CreatedAscending or SearchSortOrder.CreatedDescending)
                 {
@@ -455,23 +405,40 @@ public sealed partial class SearchResultPageViewModel
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var rootSet = new HashSet<string>(roots, StringComparer.OrdinalIgnoreCase);
             var registeredSet = new HashSet<string>(registeredFolders, StringComparer.OrdinalIgnoreCase);
-            foreach (var cached in _searchResultsRepository.GetResults(search.Id).Where(x => rootSet.Contains(x.RootPath)))
+            foreach (var path in membership.Keys.ToArray())
             {
-                _createdDates[cached.Path] = cached.DateCreated;
-                if (cached.DateModified is { } modified)
+                membership[path].RemoveWhere(root => !rootSet.Contains(root));
+                if (membership[path].Count == 0)
                 {
-                    _modifiedDates[cached.Path] = modified;
+                    RemoveItem(path);
                 }
-                AddItem(cached.RootPath, new CachedSearchItemViewModel(cached, _sourceStorageItemsRepository, ConvertStorageItemViewModel, _messenger));
+            }
+            HitCount = items.Count;
+            if (!sameSearch)
+            {
+                foreach (var cached in _searchResultsRepository.GetResults(search.Id).Where(x => rootSet.Contains(x.RootPath)))
+                {
+                    _createdDates[cached.Path] = cached.DateCreated;
+                    AddItem(cached.RootPath, new CachedSearchItemViewModel(cached, _sourceStorageItemsRepository, ConvertStorageItemViewModel, _messenger));
+                }
+            }
+            else
+            {
+                if (_sortOrder != SearchSortOrder.None)
+                {
+                    SortCollection(SearchResultItems, CompareGroups);
+                    foreach (var group in SearchResultItems) { SortCollection(group.Items, CompareItems); }
+                }
             }
 
             var failures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var notifiedFailures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var completedRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var tasks = roots.Select(async root =>
             {
                 var progress = new Progress<IStorageItem>(entry =>
                 {
-                    if (version != _searchVersion || ct.IsCancellationRequested)
+                    if (version != _searchVersion || ct.IsCancellationRequested || completedRoots.Contains(root))
                     {
                         return;
                     }
@@ -507,6 +474,7 @@ public sealed partial class SearchResultPageViewModel
                 {
                     return;
                 }
+                completedRoots.Add(result.Root);
                 if (result.Error is not null)
                 {
                     Debug.WriteLine(result.Error);
@@ -519,7 +487,6 @@ public sealed partial class SearchResultPageViewModel
                 _searchResultsRepository.ReplaceRootResults(search.Id, result.Root, found.Select(x => new CachedSearchResult
                 {
                     Path = x.Path, IsFolder = x is StorageFolder, DateCreated = x.DateCreated,
-                    DateModified = _modifiedDates.TryGetValue(x.Path, out var modified) ? modified : null,
                 }));
                 foreach (var path in membership.Keys.ToArray())
                 {
@@ -532,13 +499,7 @@ public sealed partial class SearchResultPageViewModel
                     {
                         continue;
                     }
-                    var old = items[path];
-                    var parent = Path.GetDirectoryName(path) ?? path;
-                    var group = groups[parent];
-                    group.Items.Remove(old);
-                    if (group.Items.Count == 0) { groups.Remove(parent); SearchResultItems.Remove(group); }
-                    membership.Remove(path);
-                    items.Remove(path);
+                    RemoveItem(path);
                 }
                 foreach (var entry in found)
                 {
@@ -695,11 +656,20 @@ public sealed class CachedSearchItemViewModel : ObservableObject, IStorageItemVi
             }
             var item = await _repository.ResolveSearchItemAsync(Path, ct);
             ct.ThrowIfCancellationRequested();
-            _actual = _factory(item);
-            _actual.PropertyChanged += (_, e) => OnPropertyChanged(e.PropertyName);
-            OnPropertyChanged(string.Empty);
+            SetStorageItemIfNeeded(item);
         }
         finally { _loadLock.Release(); }
+    }
+
+    public void SetStorageItemIfNeeded(IStorageItem item)
+    {
+        if (_actual is not null)
+        {
+            return;
+        }
+        _actual = _factory(item);
+        _actual.PropertyChanged += (_, e) => OnPropertyChanged(e.PropertyName);
+        OnPropertyChanged(string.Empty);
     }
 
     public async ValueTask InitializeAsync(CancellationToken ct)

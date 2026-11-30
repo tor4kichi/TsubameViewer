@@ -21,8 +21,6 @@ public enum SearchSortOrder
     TitleDescending,
     CreatedAscending,
     CreatedDescending,
-    ModifiedAscending,
-    ModifiedDescending,
 }
 
 public static class SearchSortComparer
@@ -43,8 +41,8 @@ public static class SearchSortComparer
     }
 
     public static int Compare(SearchSortOrder order,
-        string name, string path, DateTimeOffset created, DateTimeOffset? modified,
-        string otherName, string otherPath, DateTimeOffset otherCreated, DateTimeOffset? otherModified)
+        string name, string path, DateTimeOffset created,
+        string otherName, string otherPath, DateTimeOffset otherCreated)
     {
         if (order is SearchSortOrder.CreatedAscending or SearchSortOrder.CreatedDescending)
         {
@@ -53,22 +51,6 @@ public static class SearchSortComparer
             if (dateComparison != 0)
             {
                 return dateComparison;
-            }
-        }
-        else if (order is SearchSortOrder.ModifiedAscending or SearchSortOrder.ModifiedDescending)
-        {
-            if (modified.HasValue != otherModified.HasValue)
-            {
-                return modified.HasValue ? -1 : 1;
-            }
-            if (modified.HasValue && otherModified.HasValue)
-            {
-                int dateComparison = order == SearchSortOrder.ModifiedAscending
-                    ? modified.Value.CompareTo(otherModified.Value) : otherModified.Value.CompareTo(modified.Value);
-                if (dateComparison != 0)
-                {
-                    return dateComparison;
-                }
             }
         }
         return CompareTitles(name, path, otherName, otherPath, order == SearchSortOrder.TitleDescending);
@@ -96,7 +78,6 @@ public sealed class CachedSearchResult
     public string Path { get; set; } = "";
     public bool IsFolder { get; set; }
     public DateTimeOffset DateCreated { get; set; }
-    public DateTimeOffset? DateModified { get; set; }
 }
 
 public sealed class SearchPinsChangedMessage : ValueChangedMessage<string>
@@ -204,19 +185,6 @@ public sealed class SearchResultsRepository
             var search = _searches.FindById(id) ?? throw new InvalidOperationException("Search not found.");
             search.SortOrder = sortOrder;
             _searches.Update(search);
-        }
-    }
-
-    public void UpdateModifiedDate(string searchId, string path, DateTimeOffset dateModified)
-    {
-        lock (_gate)
-        {
-            foreach (var entry in _results.Find(x => x.SearchId == searchId)
-                .Where(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase)))
-            {
-                entry.DateModified = dateModified;
-                _results.Update(entry);
-            }
         }
     }
 

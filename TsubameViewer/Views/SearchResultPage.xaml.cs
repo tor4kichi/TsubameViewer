@@ -134,10 +134,6 @@ public sealed partial class SearchResultPage : Page, ITitlebarContentAware
 
     void SortCreatedDescending_Click(object sender, RoutedEventArgs e) => _vm.SetSortOrder(SearchSortOrder.CreatedDescending);
 
-    void SortModifiedAscending_Click(object sender, RoutedEventArgs e) => _vm.SetSortOrder(SearchSortOrder.ModifiedAscending);
-
-    void SortModifiedDescending_Click(object sender, RoutedEventArgs e) => _vm.SetSortOrder(SearchSortOrder.ModifiedDescending);
-
     async void OpenResultFolder_Click(object sender, RoutedEventArgs e)
     {
         if (sender is MenuFlyoutItem { Tag: string path })
