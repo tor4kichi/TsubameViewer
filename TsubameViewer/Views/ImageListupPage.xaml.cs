@@ -175,6 +175,18 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
 
         Debug.WriteLine($"Images RealizedItems: {_realizedItems.Count}");
 
+        foreach (var item in _realizedItems.Values.ToArray())
+        {
+            item.StopImageLoading();
+        }
+        _realizedItems.Clear();
+        foreach (var cts in _realizedItemCts.Values.ToArray())
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+        _realizedItemCts.Clear();
+
         base.OnNavigatingFrom(e);
     }
 
@@ -370,7 +382,8 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         return mode.ToString();
     }
 
-    readonly Dictionary<UIElement, IStorageItemViewModel> _realizedItems = [];    
+    readonly Dictionary<UIElement, IStorageItemViewModel> _realizedItems = [];
+    readonly Dictionary<UIElement, CancellationTokenSource> _realizedItemCts = [];
     readonly AsyncLock _imageGeneratingLock = new AsyncLock(Math.Max(1, Environment.ProcessorCount / 4));
 
     readonly AnimationBuilder _fadeInAnim = AnimationBuilder.Create()
@@ -383,15 +396,26 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         if (args.Element is FrameworkElement fe
             && fe.DataContext is IStorageItemViewModel itemVM)
         {
-            // Note: ここでreturnすると読み込まれないケースが頻発する
-            _realizedItems.TryAdd(args.Element, itemVM);
+            if (_realizedItemCts.Remove(args.Element, out var previousCts))
+            {
+                previousCts.Cancel();
+                previousCts.Dispose();
+            }
+            if (_realizedItems.TryGetValue(args.Element, out var previousItem))
+            {
+                previousItem.StopImageLoading();
+            }
+            var itemCts = CancellationTokenSource.CreateLinkedTokenSource(_navigationCt);
+            _realizedItemCts[args.Element] = itemCts;
+            _realizedItems[args.Element] = itemVM;
+            var ct = itemCts.Token;
             
             try
             {
                 var image = fe.FindDescendant<Image>();
                 if (image == null) { return; }
 
-                _fadeOutAnim.Start(image, _navigationCt);                
+                _fadeOutAnim.Start(image, ct);
                 
                 fe.Height = _vm.FileDisplayMode switch
                 {
@@ -400,27 +424,35 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
                     FileDisplayMode.Midium => ListingImageConstants.MidiumFileThumbnailImageHeight,
                     FileDisplayMode.Large => ListingImageConstants.LargeFileThumbnailImageHeight,
                 };
-                await itemVM.EnsureImageSizeRatioAsync(_navigationCt);
+                await itemVM.EnsureImageSizeRatioAsync(ct);
+                ct.ThrowIfCancellationRequested();
+                if (!_realizedItems.TryGetValue(args.Element, out var currentItem) || !ReferenceEquals(currentItem, itemVM)) { return; }
                 if (itemVM.ImageAspectRatioWH != null)
                 {
                     fe.Width = (int)(itemVM.ImageAspectRatioWH.Value * fe.Height);
                 }
-                itemVM.Image = image.Source as BitmapImage;
                 using (itemVM.ImageAspectRatioWH != null 
                     ? Disposable.Empty
-                    : await _imageGeneratingLock.LockAsync(_navigationCt))
+                    : await _imageGeneratingLock.LockAsync(ct))
                 {
                     // Note: ここでreturnすると読み込まれないケースが頻発する
-                    await itemVM.InitializeAsync(_navigationCt);
+                    await itemVM.InitializeAsync(ct);
                 }
-                _fadeInAnim.Start(image, _navigationCt);
+                ct.ThrowIfCancellationRequested();
+                if (!_realizedItems.TryGetValue(args.Element, out currentItem) || !ReferenceEquals(currentItem, itemVM)) { return; }
+                _fadeInAnim.Start(image, ct);
             }
             catch (OperationCanceledException) { }
         }
     }
 
     void FileItemsRepeater_Large_ElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
-    {        
+    {
+        if (_realizedItemCts.Remove(args.Element, out var cts))
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
         if (_realizedItems.Remove(args.Element, out var itemVM))
         {
             itemVM.StopImageLoading();

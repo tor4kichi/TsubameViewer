@@ -653,6 +653,8 @@ public sealed partial class ImageListupPageViewModel
         }
 
         IsFavoriteAlbam = false;
+        (_currentImageSource as IDisposable)?.Dispose();
+        _currentImageSource = null;
         (_imageCollectionContext as IDisposable)?.Dispose();
         _imageCollectionContext = null;
         CurrentFolderItem = null;

@@ -210,77 +210,78 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
         //async Task d(ContainerContentChangingEventArgs args)
         try
         {
-            if (args.Item is not IStorageItemViewModel itemVM) { return; }
-
             var ct = _navigationCt;
             var imageControl = args.ItemContainer.FindDescendant<Image>();
+            if (args.InRecycleQueue)
+            {
+                if (_realizedItems.Remove(args.ItemContainer, out var realizedItem))
+                {
+                    realizedItem.StopImageLoading();
+                    if (imageControl != null)
+                    {
+                        _fadeOutAnim.Start(imageControl, ct);
+                    }
+                }
+                return;
+            }
+
+            if (args.Item is not IStorageItemViewModel itemVM) { return; }
             if (imageControl != null && imageControl.Source != null)
             {
                 _fadeOutAnim.Start(imageControl, ct);
             }
 
-            if (!args.InRecycleQueue)
+            if (_realizedItems.TryGetValue(args.ItemContainer, out var previousItem) && !ReferenceEquals(previousItem, itemVM))
             {
-                _realizedItems.Add(args.ItemContainer, itemVM);
-                
-                itemVM.Image = imageControl?.Source as BitmapImage;
-                if (!_realizedItems.ContainsKey(args.ItemContainer)) { return; }
-                await itemVM.InitializeAsync(ct);
-                if (!_realizedItems.ContainsKey(args.ItemContainer)) { return; }
-                if (imageControl != null)
+                previousItem.StopImageLoading();
+            }
+            _realizedItems[args.ItemContainer] = itemVM;
+
+            await itemVM.InitializeAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            if (!_realizedItems.TryGetValue(args.ItemContainer, out var currentItem) || !ReferenceEquals(currentItem, itemVM)) { return; }
+            if (imageControl != null)
+            {
+                _fadeInAnim.Start(imageControl, ct);
+            }
+            // Note: x:Bindの変更適用とToolTipService.SetToolTipが同時に実行されると正常に表示されない
+            if (itemVM.Item != null)
+            {
+                var imageHeight = _vm.FolderItemDisplayWithLandscape ? 140 : 244;
+                var imageWidth = _vm.FolderItemDisplayWithLandscape ? 200 : 140;
+
+                if (ToolTipService.GetToolTip(args.ItemContainer) is { } tooltip
+                    && tooltip is ToolTip tt
+                    && tt.Content is TextBlock tb)
                 {
-                    _fadeInAnim.Start(imageControl, ct);
-                }
-                // Note: x:Bindの変更適用とToolTipService.SetToolTipが同時に実行されると正常に表示されない                
-                if (itemVM.Item != null)
-                {
-                    var imageHeight = _vm.FolderItemDisplayWithLandscape ? 140 : 244;
-                    var imageWidth = _vm.FolderItemDisplayWithLandscape ? 200 : 140;
-                    
-                    if (ToolTipService.GetToolTip(args.ItemContainer) is { } tooltip
-                        && tooltip is ToolTip tt
-                        && tt.Content is TextBlock tb)
-                    {
-                        tb.Text = itemVM.Name;
-                        tt.PlacementRect = new Windows.Foundation.Rect(0, 0, imageWidth, imageHeight);
-                    }
-                    else
-                    {
-                        var bottomContainer = args.ItemContainer.FindDescendant("BottomContainer")
-                            ?? args.ItemContainer.FindDescendant<TextBlock>();
-                        ToolTipService.SetToolTip(args.ItemContainer,
-                            new ToolTip()
-                            {                               
-                                Content = new TextBlock()
-                                {
-                                    Text = itemVM.Name,
-                                    TextWrapping = TextWrapping.Wrap
-                                },
-                                PlacementTarget = bottomContainer,
-                                PlacementRect = new Windows.Foundation.Rect(0, 0, imageWidth, imageHeight),
-                                Placement = PlacementMode.Bottom,                                
-                            });
-                    }
+                    tb.Text = itemVM.Name;
+                    tt.PlacementRect = new Windows.Foundation.Rect(0, 0, imageWidth, imageHeight);
                 }
                 else
                 {
-                    if (ToolTipService.GetToolTip(args.ItemContainer) is { } tooltip
-                        && tooltip is ToolTip tt
-                        && tt.Content is TextBlock tb)
-                    {
-                        tb.Text = "";
-                    }                    
+                    var bottomContainer = args.ItemContainer.FindDescendant("BottomContainer")
+                        ?? args.ItemContainer.FindDescendant<TextBlock>();
+                    ToolTipService.SetToolTip(args.ItemContainer,
+                        new ToolTip()
+                        {
+                            Content = new TextBlock()
+                            {
+                                Text = itemVM.Name,
+                                TextWrapping = TextWrapping.Wrap
+                            },
+                            PlacementTarget = bottomContainer,
+                            PlacementRect = new Windows.Foundation.Rect(0, 0, imageWidth, imageHeight),
+                            Placement = PlacementMode.Bottom,
+                        });
                 }
             }
             else
             {
-                if (_realizedItems.Remove(args.ItemContainer))
+                if (ToolTipService.GetToolTip(args.ItemContainer) is { } tooltip
+                    && tooltip is ToolTip tt
+                    && tt.Content is TextBlock tb)
                 {
-                    itemVM.StopImageLoading();
-                    if (imageControl != null)
-                    {
-                        _fadeOutAnim.Start(imageControl, ct);
-                    }
+                    tb.Text = "";
                 }
             }
         }
@@ -311,6 +312,11 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
         }
 
         Debug.WriteLine($"Folder RealizedItems: {_realizedItems.Count}");
+
+        foreach (var item in _realizedItems.Values.ToArray())
+        {
+            item.StopImageLoading();
+        }
 
         base.OnNavigatingFrom(e);
     }

@@ -318,6 +318,7 @@ public sealed partial class FolderListupPageViewModel
         _imageCollectionContext = null;
 
         CurrentFolderItem = null;
+        FolderLastIntractItem = null;
         _itemsDisposable?.Dispose();
         _itemsDisposable = null;
         
@@ -855,7 +856,7 @@ public sealed partial class FolderListupPageViewModel
                             using var lockObject = await _refreshLock.LockAsync(ct);
                             try
                             {
-                                var items = FolderItems.AsValueEnumerable().Cast<LazyFolderOrArchiveFileViewModel>().ToArrayPool();
+                                using var items = FolderItems.AsValueEnumerable().Cast<LazyFolderOrArchiveFileViewModel>().ToArrayPool();
                                 foreach (var itemVM in items.ArraySegment)
                                 {
                                     await itemVM.EnsureStorageItemAsync(ct);

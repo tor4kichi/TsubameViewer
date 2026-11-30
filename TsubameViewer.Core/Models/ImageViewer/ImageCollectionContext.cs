@@ -431,12 +431,14 @@ public class FolderCacheUpdateInfo
 
 public sealed class FolderStructureCacheContext : IDisposable
 {
+    private readonly StorageFileQueryResult _query;
+
     public FolderStructureCacheContext(StorageFolder folder, FolderStructureFilesRepository cacheFilesRepository)
     {
         Folder = folder;
         _repo = cacheFilesRepository;
-        var query = Folder.CreateFileQuery();
-        query.ContentsChanged += Query_ContentsChanged;
+        _query = Folder.CreateFileQuery();
+        _query.ContentsChanged += Query_ContentsChanged;
 
         if (!_updateMap.ContainsKey(Folder.Path))
         {
@@ -838,6 +840,7 @@ public sealed class FolderStructureCacheContext : IDisposable
 
     public void Dispose()
     {
+        _query.ContentsChanged -= Query_ContentsChanged;
         _repo.Dispose();
     }
 
