@@ -144,7 +144,6 @@ public sealed class ArchiveImageCollection : IImageCollectionWithDirectory, IDis
 
         _imagesCount = imagesCount;
         _imageSourcesCache = new IImageSource[structure.Items.Length];
-        // コンストラクタ内（抜粋）: トークン作成 -> FileIndexes 設定 -> 親子リンク構築
         var keys = _archiveFileInnerStructure.FilesByFolder.Keys
             .Select(NormalizeDirectoryPath)
             .Append(string.Empty)
@@ -152,7 +151,6 @@ public sealed class ArchiveImageCollection : IImageCollectionWithDirectory, IDis
             .OrderBy(k => k.Length)
             .ThenBy(k => k, StringComparer.Ordinal);
         
-        // 各ディレクトリノードを作る（FileIndexes は fileByFolder から設定）
         foreach (var k in keys)
         {
             int? dirEntryIndex = null;
@@ -161,11 +159,15 @@ public sealed class ArchiveImageCollection : IImageCollectionWithDirectory, IDis
                 dirEntryIndex = idx;
 
 
-            var parentToken = !string.IsNullOrEmpty(k) 
-                ? (_directoryMap.TryGetValue(NormalizeDirectoryPath(Path.GetDirectoryName(k) ?? string.Empty), out var token)
-                    ? token 
-                    : null) 
-                : null;
+            ArchiveDirectoryToken parentToken = null;
+            if (!string.IsNullOrEmpty(k))
+            {
+                var parentKey = NormalizeDirectoryPath(Path.GetDirectoryName(k) ?? string.Empty);
+                if (!_directoryMap.TryGetValue(parentKey, out parentToken))
+                {
+                    throw new InvalidOperationException($"Missing archive parent directory: {parentKey}");
+                }
+            }
             var entry = dirEntryIndex.HasValue ? Archive.Entries.ElementAt(dirEntryIndex.Value) : null;
             var node = new ArchiveDirectoryToken(k, Archive, entry, parentToken);
 
@@ -175,38 +177,10 @@ public sealed class ArchiveImageCollection : IImageCollectionWithDirectory, IDis
             }
 
             _directoryMap[k] = node;
+            parentToken?.Children.Add(node);
         }
 
-        // Root を作成（従来ロジックに合わせる）
         RootDirectoryToken = _directoryMap[string.Empty];
-        
-
-        // 親子リンク作成（親がなければ Root の直下に割り当て）
-        foreach (var node in _directoryMap.Values)
-        {
-            var key = node.DirectoryPath ?? string.Empty;
-            var trimmed = key.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            string parentKey;
-            if (string.IsNullOrEmpty(trimmed))
-            {
-                parentKey = string.Empty;
-            }
-            else
-            {
-                var parent = Path.GetDirectoryName(trimmed);
-                parentKey = parent is null ? string.Empty : _archiveFileInnerStructure.ReplaceSeparateCharIfAltPathSeparateChar(parent);
-            }
-
-            if (parentKey == key) { continue; }
-
-            if (!_directoryMap.TryGetValue(parentKey, out var parentNode))
-            {
-                if (RootDirectoryToken == node) { continue; }
-                parentNode = RootDirectoryToken;
-            }
-
-            parentNode.Children.Add(node);
-        }
     }
 
     public int GetImageCount() => _imagesCount;
@@ -270,14 +244,30 @@ public sealed class ArchiveImageCollection : IImageCollectionWithDirectory, IDis
         return token.Children;
     }
 
+    public ArchiveDirectoryToken GetOpenDirectory(ArchiveDirectoryToken directory)
+    {
+        while (directory.Children.Count == 1 && !ContainsImages(directory))
+        {
+            directory = directory.Children[0];
+        }
+
+        return directory;
+    }
+
+    public string GetDirectoryPageKey(ArchiveDirectoryToken directory)
+    {
+        return directory.IsRoot ? string.Empty : directory.Key + _archiveFileInnerStructure.FolderPathSeparator;
+    }
+
     public ArchiveDirectoryToken GetSingleLeafDirectoryContainingAllFiles()
     {
-        if (_archiveFileInnerStructure.FileIndexies.Length == 0) { return null; }
+        if (_imagesCount == 0) { return null; }
 
         var leaves = GetLeafFolders().Where(token => token != RootDirectoryToken).Take(2).ToArray();
         if (leaves.Length != 1) { return null; }
 
         var leaf = leaves[0];
+        if (leaf.FileIndexes.Length == 0) { return null; }
         return _archiveFileInnerStructure.FilesByFolder
             .Where(folder => folder.Value.Length > 0)
             .All(folder => string.Equals(NormalizeDirectoryPath(folder.Key), leaf.Key, StringComparison.Ordinal))
@@ -288,20 +278,20 @@ public sealed class ArchiveImageCollection : IImageCollectionWithDirectory, IDis
     public ArchiveDirectoryToken GetFolderListingRoot()
     {
         var directory = RootDirectoryToken;
-        while (directory.Children.Count == 1 && !ContainsFiles(directory))
+        while (directory.Children.Count == 1 && !ContainsImages(directory))
         {
             var child = directory.Children[0];
-            if (child.Children.Count == 0 || ContainsFiles(child)) { break; }
+            if (child.Children.Count == 0 || ContainsImages(child)) { break; }
             directory = child;
         }
 
         return directory;
     }
 
-    private bool ContainsFiles(ArchiveDirectoryToken directory)
+    private bool ContainsImages(ArchiveDirectoryToken directory)
     {
         return _archiveFileInnerStructure.FilesByFolder.Any(folder =>
-            folder.Value.Length > 0
+            folder.Value.Length > 0            
             && string.Equals(NormalizeDirectoryPath(folder.Key), directory.Key, StringComparison.Ordinal));
     }
 
@@ -411,11 +401,13 @@ public sealed class ArchiveImageCollection : IImageCollectionWithDirectory, IDis
     // Note: FileImagesに対するIndexであってArchive.Entries全体に対するIndexではない
     public ValueTask<int> GetIndexFromKeyAsync(string key, FileSortType sort, CancellationToken ct)
     {
+        var normalizedKey = key.Replace('\\', '/');
         foreach (var i in Enumerable.Range(0, _imagesCount))
         {
             var sortedIndex = ToSortedIndex(i, sort);
             var imageEntry = Archive.Entries.ElementAt(sortedIndex);
-            if (key == imageEntry.Key || imageEntry.Key.StartsWith(key, StringComparison.Ordinal))
+            var entryKey = imageEntry.Key.Replace('\\', '/');
+            if (normalizedKey == entryKey || entryKey.StartsWith(normalizedKey, StringComparison.Ordinal))
             {
                 return new (i);
             }

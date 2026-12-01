@@ -14,10 +14,14 @@ namespace TsubameViewer.Core.Models.ImageViewer;
 
 public sealed class ArchiveFileInnerStructureCache
 {
+    private const int CurrentStructureVersion = 3;
+
     public sealed class ArchiveFileInnerSturcture
     {
         [BsonId]
         public string Path { get; set; }
+
+        public int StructureVersion { get; set; }
 
         public string[] Items { get; set; }
 
@@ -31,6 +35,7 @@ public sealed class ArchiveFileInnerStructureCache
 
         public string RootDirectoryPath { get; set; }
 
+        // 空のフォルダもキーとして保持し、値には画像のインデックスのみを格納する。
         public Dictionary<string, int[]> FilesByFolder { get; set; }
         public Dictionary<string, int> DirectoryEntryIndex { get; set; }
         
@@ -131,80 +136,62 @@ public sealed class ArchiveFileInnerStructureCache
 
     public ArchiveFileInnerSturcture AddOrUpdateStructure(string path, ulong fileSize, IArchive archive, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         List<string> items = new List<string>();
         List<(IArchiveEntry Entry, int Index)> fileIndexies = new();
-        Dictionary<string, int> directoryEntryIndex = new();
-        Dictionary<string, List<int>> filesByFolder = new();
-        char? folderPathSepalator = null;
+        Dictionary<string, int> directoryEntryIndex = new(StringComparer.Ordinal);
+        Dictionary<string, List<int>> filesByFolder = new(StringComparer.Ordinal) { [string.Empty] = new() };
+        char? folderPathSeparator = null;
         foreach (var (entry, index) in archive.Entries.Select((x, i) => (x, i)))
         {
+            ct.ThrowIfCancellationRequested();
             items.Add(entry.Key);
-            if (entry.IsDirectory)
+            if (folderPathSeparator == null)
             {
-                if (directoryEntryIndex.TryAdd(entry.Key, index))
+                foreach (var c in entry.Key)
                 {
-                    var directoryName = entry.Key;
-                    if (filesByFolder.TryGetValue(directoryName, out var filesIndexiesInFolder) is false)
+                    if (c == '/' || c == '\\')
                     {
-                        filesByFolder.Add(directoryName, filesIndexiesInFolder = new());
+                        folderPathSeparator = c;
+                        break;
                     }
+                }
+            }
+
+            var isDirectory = entry.IsDirectory || entry.Key.EndsWith("/", StringComparison.Ordinal) || entry.Key.EndsWith("\\", StringComparison.Ordinal);
+            var normalizedKey = entry.Key.Replace('\\', '/').TrimEnd('/');
+            var lastSeparator = normalizedKey.LastIndexOf('/');
+            var directoryName = isDirectory
+                ? normalizedKey
+                : lastSeparator < 0 ? string.Empty : normalizedKey.Substring(0, lastSeparator);
+
+            for (var directory = directoryName; directory.Length > 0;)
+            {
+                if (!filesByFolder.ContainsKey(directory))
+                {
+                    filesByFolder.Add(directory, new List<int>());
+                }
+
+                var separator = directory.LastIndexOf('/');
+                directory = separator < 0 ? string.Empty : directory.Substring(0, separator);
+            }
+
+            if (isDirectory)
+            {
+                if (entry.IsDirectory && directoryName.Length > 0)
+                {
+                    directoryEntryIndex.TryAdd(directoryName, index);
                 }
             }
             else
             {
                 // Note: 将来の拡張子対応の変更に備えてキャッシュデータ上では絞り込みを行わない。
                 fileIndexies.Add((entry, index));
-
-                var directoryName = Path.GetDirectoryName(entry.Key);
-                if (filesByFolder.TryGetValue(directoryName, out var filesIndexiesInFolder) is false)
+                if (SupportedFileTypesHelper.IsSupportedImageFileExtension(entry.Key))
                 {
-                    filesByFolder.Add(directoryName, filesIndexiesInFolder = new());
-                }
-
-                filesIndexiesInFolder.Add(index);
-
-                if (!directoryEntryIndex.ContainsKey(directoryName))
-                {
-                    directoryEntryIndex.Add(directoryName, index);
-                }
-
-                if (folderPathSepalator == null)
-                {
-                    if (entry.Key.Any(c => c == Path.DirectorySeparatorChar))
-                    {
-                        folderPathSepalator = Path.DirectorySeparatorChar;
-                    }
-                    else if (entry.Key.Any(c => c == Path.AltDirectorySeparatorChar))
-                    {
-                        folderPathSepalator = Path.AltDirectorySeparatorChar;
-                    }
+                    filesByFolder[directoryName].Add(index);
                 }
             }
-
-            // FilesByFolder を作るループ内に、各 file のディレクトリ parent を遡る処理を追加
-            var dir = Path.GetDirectoryName(entry.Key) ?? string.Empty;
-            while (dir != null)
-            {
-                if (!filesByFolder.ContainsKey(dir))
-                {
-                    filesByFolder[dir] = new List<int>(); // 空のリスト（直下ファイルは後で追加）
-                }
-
-                if (!directoryEntryIndex.ContainsKey(dir))
-                {
-                    directoryEntryIndex.Add(dir, index);
-                }
-
-                dir = Path.GetDirectoryName(dir);
-            }
-
-            ct.ThrowIfCancellationRequested();
-        }
-
-        // Path.GetDirectoryName が / を\\に変更するので
-        if (folderPathSepalator == Path.AltDirectorySeparatorChar)
-        {
-            filesByFolder = filesByFolder.Select(x => (Key: x.Key.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), Value: x.Value)).ToDictionary(x => x.Key, x => x.Value);
         }
 
         var fileIndexiesSortWithDateTime = fileIndexies
@@ -213,23 +200,24 @@ public sealed class ArchiveFileInnerStructureCache
             .Select(x => x.Index)
             .ToArray();
 
-        folderPathSepalator ??= Path.DirectorySeparatorChar;
+        folderPathSeparator ??= Path.DirectorySeparatorChar;
 
         var cacheEntry = new ArchiveFileInnerSturcture()
         {
             Path = path,
+            StructureVersion = CurrentStructureVersion,
             Items = items.ToArray(),
             FileIndexies = fileIndexies.Select(x => x.Index).ToArray(),
-            //FolderIndexies = folderIndexies.ToArray(),
-            DirectoryEntryIndex = directoryEntryIndex,
+            DirectoryEntryIndex = directoryEntryIndex.ToDictionary(x => x.Key.Replace('/', folderPathSeparator.Value), x => x.Value, StringComparer.Ordinal),
             FileIndexiesSortWithDateTime = fileIndexiesSortWithDateTime,
-            FilesByFolder = filesByFolder.ToDictionary(x => x.Key, x => x.Value.ToArray()),
-            FolderPathSeparator = folderPathSepalator.Value,
-            RootDirectoryPath = string.Join(folderPathSepalator.Value, filesByFolder.Keys.Select(x => x.Split(folderPathSepalator.Value)).Aggregate((a, b) => a.Intersect(b).ToArray())),
+            FilesByFolder = filesByFolder.ToDictionary(x => x.Key.Replace('/', folderPathSeparator.Value), x => x.Value.ToArray(), StringComparer.Ordinal),
+            FolderPathSeparator = folderPathSeparator.Value,
+            RootDirectoryPath = string.Empty,
         };
 
         Debug.WriteLine(cacheEntry.RootDirectoryPath);
 
+        ct.ThrowIfCancellationRequested();
         _archiveFileLastSizeCacheRepository.UpdateItem(new ArchiveFileLastSizeCache() { Path = path, Size = fileSize });
         _archiveFileInnerStructureCacheRepository.UpdateItem(cacheEntry);
 
@@ -255,7 +243,7 @@ public sealed class ArchiveFileInnerStructureCache
         if (IsArchiveCachedAndSameSize(path, fileSize))
         {
             var cacheEntry = _archiveFileInnerStructureCacheRepository.FindById(path);
-            if (cacheEntry is not null)
+            if (cacheEntry is not null && cacheEntry.StructureVersion == CurrentStructureVersion)
             {
                 Debug.WriteLine($"get Archive file folder structure from cache. {path}");
                 return cacheEntry;

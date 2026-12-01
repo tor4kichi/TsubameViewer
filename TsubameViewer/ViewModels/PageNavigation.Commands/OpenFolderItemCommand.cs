@@ -120,21 +120,21 @@ public sealed class OpenFolderItemCommand : CommandBase
             }
             else if (type is StorageItemTypes.Archive or StorageItemTypes.ArchiveFolder)
             {
-                var destination = await ArchiveListupNavigation.GetDestinationAsync(imageSource, _messenger, _displaySettingsByPathRepository, allowViewer: true);
+                var (destination, parameters) = await ArchiveListupNavigation.GetDestinationAsync(imageSource, _messenger, _displaySettingsByPathRepository, allowViewer: true);
                 if (destination == nameof(ImageViewerPage))
                 {
                     if (_viewerSettings.IsViewerOpenWithSecondaryWindow)
                     {
-                        await _secondaryWindowService.OpenViewerAsync(imageSource, false);
+                        await _secondaryWindowService.OpenViewerAsync(destination, parameters, false);
                     }
                     else
                     {
-                        viewerResult = await _messenger.NavigateAsync(destination, PageTransitionHelper.CreatePageParameter(imageSource));
+                        viewerResult = await _messenger.NavigateAsync(destination, parameters);
                     }
                 }
                 else
                 {
-                    await _messenger.NavigateAsync(destination, PageTransitionHelper.CreatePageParameter(imageSource));
+                    await _messenger.NavigateAsync(destination, parameters);
                 }
             }
             else if (type is StorageItemTypes.Albam)
@@ -262,7 +262,7 @@ public sealed class OpenFolderItemCommand : CommandBase
 
 internal static class ArchiveListupNavigation
 {
-    public static async System.Threading.Tasks.Task<string> GetDestinationAsync(
+    public static async System.Threading.Tasks.Task<(string Destination, NavigationParameters Parameters)> GetDestinationAsync(
         IImageSource imageSource, IMessenger messenger, DisplaySettingsByPathRepository settingsRepository, bool allowViewer)
     {
         var source = imageSource.FlattenAlbamItemInnerImageSource();
@@ -275,36 +275,52 @@ internal static class ArchiveListupNavigation
         {
             if (context is not ArchiveImageCollectionContext archiveContext)
             {
-                return allowViewer ? nameof(ImageViewerPage) : nameof(ImageListupPage);
+                return (allowViewer ? nameof(ImageViewerPage) : nameof(ImageListupPage), PageTransitionHelper.CreatePageParameter(imageSource));
             }
 
-            if (allowViewer && archiveContext.ArchiveDirectoryToken.IsRoot
-                && archiveContext.ArchiveImageCollection.GetSingleLeafDirectoryContainingAllFiles() is not null)
+            var collection = archiveContext.ArchiveImageCollection;
+            var directoryToken = collection.GetOpenDirectory(archiveContext.ArchiveDirectoryToken);
+            var resolvedPath = PageNavigationConstants.MakeStorageItemIdWithPage(source.StorageItem.Path, directoryToken.Key);
+            var listParameters = new NavigationParameters((PageNavigationConstants.GeneralPathKey, Uri.EscapeDataString(resolvedPath)));
+            var viewerPath = PageNavigationConstants.MakeStorageItemIdWithPage(source.StorageItem.Path, collection.GetDirectoryPageKey(directoryToken));
+            var viewerParameters = archiveContext.ArchiveDirectoryToken.IsRoot
+                && collection.GetSingleLeafDirectoryContainingAllFiles() == directoryToken
+                ? PageTransitionHelper.CreatePageParameter(imageSource)
+                : new NavigationParameters((PageNavigationConstants.GeneralPathKey, Uri.EscapeDataString(viewerPath)));
+            var hasImages = collection.IsExistImageFromDirectory(directoryToken);
+            var hasFolders = directoryToken.Children.Count > 0;
+
+            if (allowViewer && !directoryToken.IsRoot && !hasFolders && hasImages)
             {
-                return nameof(ImageViewerPage);
+                return (nameof(ImageViewerPage), viewerParameters);
             }
 
-            var parentSettings = settingsRepository.GetFileParentSettingsUpStreamToRoot(source.Path);
+            var parentSettings = settingsRepository.GetFileParentSettingsUpStreamToRoot(resolvedPath);
             var openMode = parentSettings?.ChildImagesFolderOpenMode ?? DisplaySettingsByPathRepository.DefaultChildImagesFolderOpenMode;
-            var hasImages = await context.IsExistImageFileAsync(CancellationToken.None);
-            if (allowViewer && openMode == DefaultFolderOrArchiveOpenMode.Viewer
-                && archiveContext.ArchiveImageCollection.IsExistImageFromDirectory(archiveContext.ArchiveDirectoryToken))
+            if (allowViewer && openMode == DefaultFolderOrArchiveOpenMode.Viewer && hasImages)
             {
-                return nameof(ImageViewerPage);
+                return (nameof(ImageViewerPage), viewerParameters);
             }
 
-            var setting = settingsRepository.GetFolderAndArchiveSettings(source.Path);
-            var hasFolders = await context.IsExistFolderOrArchiveFileAsync(CancellationToken.None);
+            var setting = settingsRepository.GetFolderAndArchiveSettings(resolvedPath);
             var listupMode = setting?.ListupMode
                 ?? ((parentSettings?.LastSelectedListupMode == DefaultFolderListupMode.Images && hasImages) || !hasFolders
                     ? DefaultFolderListupMode.Images
                     : DefaultFolderListupMode.FolderOrContents);
+            if (listupMode == DefaultFolderListupMode.Images && !hasImages && hasFolders)
+            {
+                listupMode = DefaultFolderListupMode.FolderOrContents;
+            }
+            else if (listupMode == DefaultFolderListupMode.FolderOrContents && !hasFolders && hasImages)
+            {
+                listupMode = DefaultFolderListupMode.Images;
+            }
             if (setting?.ListupMode == null)
             {
-                settingsRepository.SetFolderAndArchiveSettings(source.Path, listupMode);
+                settingsRepository.SetFolderAndArchiveSettings(resolvedPath, listupMode);
             }
 
-            return listupMode == DefaultFolderListupMode.FolderOrContents ? nameof(FolderListupPage) : nameof(ImageListupPage);
+            return (listupMode == DefaultFolderListupMode.FolderOrContents ? nameof(FolderListupPage) : nameof(ImageListupPage), listParameters);
         }
         finally
         {

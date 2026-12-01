@@ -99,8 +99,8 @@ public sealed class OpenSecondaryListupCommand : CommandBase
             var type = SupportedFileTypesHelper.StorageItemToStorageItemTypes(imageSource);
             if (type is StorageItemTypes.Archive or StorageItemTypes.ArchiveFolder)
             {
-                var destination = await ArchiveListupNavigation.GetDestinationAsync(imageSource, _messenger, _displaySettingsByPathRepository, allowViewer: false);
-                await _messenger.NavigateAsync(destination, PageTransitionHelper.CreatePageParameter(imageSource));
+                var (destination, parameters) = await ArchiveListupNavigation.GetDestinationAsync(imageSource, _messenger, _displaySettingsByPathRepository, allowViewer: false);
+                await _messenger.NavigateAsync(destination, parameters);
             }
             else if (type == StorageItemTypes.Folder)
             {
