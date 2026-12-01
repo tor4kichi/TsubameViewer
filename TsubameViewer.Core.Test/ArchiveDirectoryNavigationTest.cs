@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using TsubameViewer.Core.Models.FolderItemListing;
 using TsubameViewer.Core.Models.ImageViewer;
@@ -189,6 +190,41 @@ namespace TsubameViewer.Core.Test
             var listingRoot = collection.GetFolderListingRoot();
             Assert.AreSame(collection.GetDirectoryTokenFromPath("wrapper"), listingRoot);
             Assert.AreSame(collection.GetDirectoryTokenFromPath("wrapper/inner"), collection.GetSubDirectories(listingRoot).Single());
+        }
+
+        [TestMethod]
+        public void RarThumbnailSearchPrefersCoverWithinEntryLimit()
+        {
+            var entries = new[] { "folder/", "page.jpg", "readme.txt", "cover.png" };
+            Assert.AreEqual("cover.png", ThumbnailImageManager.FindRarThumbnailEntry(entries, x => x, 4, default));
+            Assert.AreEqual("page.jpg", ThumbnailImageManager.FindRarThumbnailEntry(entries, x => x, 3, default));
+            Assert.IsNull(ThumbnailImageManager.FindRarThumbnailEntry(entries, x => x, 1, default));
+            Assert.IsNull(ThumbnailImageManager.FindRarThumbnailEntry(Array.Empty<string>(), x => x, 100, default));
+        }
+
+        [TestMethod]
+        public void RarThumbnailSearchDoesNotEnumerateBeyondLimitOrCover()
+        {
+            var examined = 0;
+            IEnumerable<string> Entries()
+            {
+                foreach (var entry in new[] { "readme.txt", "page.jpg", "cover.jpg", "later.jpg" })
+                {
+                    examined++;
+                    yield return entry;
+                }
+            }
+
+            Assert.AreEqual("page.jpg", ThumbnailImageManager.FindRarThumbnailEntry(Entries(), x => x, 2, default));
+            Assert.AreEqual(2, examined);
+            examined = 0;
+            Assert.AreEqual("cover.jpg", ThumbnailImageManager.FindRarThumbnailEntry(Entries(), x => x, 4, default));
+            Assert.AreEqual(3, examined);
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            examined = 0;
+            Assert.ThrowsException<OperationCanceledException>(() => ThumbnailImageManager.FindRarThumbnailEntry(Entries(), x => x, 2, cancellation.Token));
+            Assert.AreEqual(0, examined);
         }
 
         private static ArchiveImageCollection CreateCollection(Dictionary<string, int[]> filesByFolder)

@@ -1213,7 +1213,7 @@ public sealed class ThumbnailImageManager
     }
 
 
-    readonly Regex _coverFileNameRegex = new Regex("cover", RegexOptions.IgnoreCase);
+    static readonly Regex _coverFileNameRegex = new Regex("cover", RegexOptions.IgnoreCase);
     private async ValueTask<bool> ZipFileThumbnailImageWriteToStreamAsync(StorageFile file, Stream outputStream, float imageQuality, CancellationToken ct)
     {
         using (var fileHandle = file.CreateSafeFileHandle(FileAccess.Read))
@@ -1238,14 +1238,33 @@ public sealed class ThumbnailImageManager
         using (var fileStream = new FileStream(fileHandle, FileAccess.Read))
         using (var rarArchive = RarArchive.OpenArchive(fileStream))
         {
-            if ((rarArchive.Entries.FirstOrDefault(x => _coverFileNameRegex.IsMatch(x.Key) && SupportedFileTypesHelper.IsSupportedImageFileExtension(x.Key))
-                ?? rarArchive.Entries.FirstOrDefault(x => SupportedFileTypesHelper.IsSupportedImageFileExtension(x.Key))) is RarArchiveEntry entry)
+            if (FindRarThumbnailEntry(rarArchive.Entries, x => x.Key, _folderListingSettings.RarThumbnailSearchLimit, ct) is RarArchiveEntry entry)
             {
                 await TranscodeThumbnailImageToStreamAsync(file.Path, () => new(entry.OpenEntryStream()), outputStream, imageQuality, EncodingForFolderOrArchiveFileThumbnailBitmap, ct);
                 return true;
             }
             else { return false; }
         }
+    }
+
+    internal static T? FindRarThumbnailEntry<T>(IEnumerable<T> entries, Func<T, string> getKey, int limit, CancellationToken ct) where T : class
+    {
+        T? firstImage = null;
+        ct.ThrowIfCancellationRequested();
+        using var enumerator = entries.GetEnumerator();
+        for (var i = 0; i < limit; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!enumerator.MoveNext()) { break; }
+            var entry = enumerator.Current;
+            var key = getKey(entry);
+            if (SupportedFileTypesHelper.IsSupportedImageFileExtension(key))
+            {
+                if (_coverFileNameRegex.IsMatch(key)) { return entry; }
+                firstImage ??= entry;
+            }
+        }
+        return firstImage;
     }
 
     private async ValueTask<bool> SevenZipFileThumbnailImageWriteToStreamAsync(StorageFile file, Stream outputStream, float imageQuality, CancellationToken ct)

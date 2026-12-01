@@ -11,6 +11,8 @@ public sealed class FolderListingSettings : FlagsRepositoryBase
     public const double DefaultFolderImageHeight = 262d;
     public const double DefaultFolderImageWidth = 200d;
     public const double DefaultFolderItemTitleHeight = 52d;
+    public const int DefaultRarThumbnailSearchLimit = 100;
+    public const int MaxRarThumbnailSearchLimit = 1000000;
     
     public FolderListingSettings()
     {
@@ -21,6 +23,7 @@ public sealed class FolderListingSettings : FlagsRepositoryBase
         _thumbnailDecodeType = Read(ThumbnailDecodeMethod.Skia, nameof(ThumbnailDecodeType));
         _FolderItemThumbnailQuality = Read(1f, nameof(FolderItemThumbnailQuality));
         _thumbnailImageCacheMode = Read(ThumbnailImageCacheMode.OnlyGenerateCacheIfFsThumbnailImageAsIcon, nameof(ThumbnailImageCacheMode));
+        _rarThumbnailSearchLimit = Math.Clamp(Read(DefaultRarThumbnailSearchLimit, nameof(RarThumbnailSearchLimit)), 1, MaxRarThumbnailSearchLimit);
     }
 
     private FileDisplayMode _FileDisplayMode;
@@ -35,6 +38,13 @@ public sealed class FolderListingSettings : FlagsRepositoryBase
     {
         get => _FolderItemThumbnailQuality;
         set => SetProperty(ref _FolderItemThumbnailQuality, Math.Clamp(value, 0.5f, 1.5f));
+    }
+
+    private int _rarThumbnailSearchLimit;
+    public int RarThumbnailSearchLimit
+    {
+        get => _rarThumbnailSearchLimit;
+        set => SetProperty(ref _rarThumbnailSearchLimit, Math.Clamp(value, 1, MaxRarThumbnailSearchLimit));
     }
 
     private Size _FolderItemThumbnailImageSize;
