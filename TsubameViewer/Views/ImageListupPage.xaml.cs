@@ -114,27 +114,17 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
             manualCts?.Dispose();
         });
 
-
-        _messenger.Register<NavigationCompletedMessage>(this, (r, m) => 
+        _messenger.Register<NavigationCompletedMessage>(this, (r, m) =>
         {
             if (m.Value.SourcePageType == typeof(EmptyPage))
             {
-                _manualCts = CancellationTokenSource.CreateLinkedTokenSource(this.GetCancellationTokenOnNavigatingFrom());
+                _manualCts?.Cancel();
+                _manualCts?.Dispose();
+                _manualCts = CancellationTokenSource.CreateLinkedTokenSource(_thumbnailNavigationCt);
                 _navigationCt = _manualCts.Token;
-                var ct = _navigationCt;
-                _realizedItems.ToObservable()
-                    .ForEachAsync(async (x) =>
-                    {
-                        var (elem, itemVM) = x;
-                        _ = itemVM.EnsureImageSizeRatioAsync(ct);
-                        itemVM.RestoreThumbnailLoadingTask(ct);
-                        if (elem.FindDescendant<Image>() is { } imageControl)
-                        {
-                            await _fadeInAnim.StartAsync(imageControl, ct);
-                        }
-                    }, ct).FireAndForgetSafe();
             }
         });
+
     }
 
     void FolderListupPage_Unloaded(object sender, RoutedEventArgs e)
@@ -146,6 +136,7 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
 
     CancellationTokenSource? _manualCts;
     CancellationToken _navigationCt;
+    CancellationToken _thumbnailNavigationCt;
 
 
 
@@ -175,17 +166,10 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
 
         Debug.WriteLine($"Images RealizedItems: {_realizedItems.Count}");
 
-        foreach (var item in _realizedItems.Values.ToArray())
+        foreach (var element in _realizedItems.Keys.ToArray())
         {
-            item.StopImageLoading();
+            ReleaseRealizedElement(element);
         }
-        _realizedItems.Clear();
-        foreach (var cts in _realizedItemCts.Values.ToArray())
-        {
-            cts.Cancel();
-            cts.Dispose();
-        }
-        _realizedItemCts.Clear();
 
         base.OnNavigatingFrom(e);
     }
@@ -196,7 +180,8 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         base.OnNavigatedTo(e);
         _manualCts?.Cancel();
         _manualCts?.Dispose();
-        _manualCts = CancellationTokenSource.CreateLinkedTokenSource(this.GetCancellationTokenOnNavigatingFrom());
+        _thumbnailNavigationCt = this.GetCancellationTokenOnNavigatingFrom();
+        _manualCts = CancellationTokenSource.CreateLinkedTokenSource(_thumbnailNavigationCt);
         var ct = _navigationCt = _manualCts.Token;
 
         d().FireAndForgetSafe("ImageListupPage.OnNavigatedTo");
@@ -384,83 +369,122 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
 
     readonly Dictionary<UIElement, IStorageItemViewModel> _realizedItems = [];
     readonly Dictionary<UIElement, CancellationTokenSource> _realizedItemCts = [];
+    readonly Dictionary<IStorageItemViewModel, ThumbnailLoadingState> _thumbnailLoads = [];
     readonly AsyncLock _imageGeneratingLock = new AsyncLock(Math.Max(1, Environment.ProcessorCount / 4));
+
+    sealed class ThumbnailLoadingState(CancellationToken navigationCt)
+    {
+        public CancellationTokenSource Cancellation { get; } = CancellationTokenSource.CreateLinkedTokenSource(navigationCt);
+        public bool IsComplete { get; set; }
+        public int ElementCount { get; set; }
+    }
 
     readonly AnimationBuilder _fadeInAnim = AnimationBuilder.Create()
         .Opacity(1, duration: TimeSpan.FromMilliseconds(125));
     readonly AnimationBuilder _fadeOutAnim = AnimationBuilder.Create()
         .Opacity(0, duration: TimeSpan.FromMilliseconds(1));
 
-    async void FileItemsRepeater_ElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
-    {        
-        if (args.Element is FrameworkElement fe
-            && fe.DataContext is IStorageItemViewModel itemVM)
-        {
-            if (_realizedItemCts.Remove(args.Element, out var previousCts))
-            {
-                previousCts.Cancel();
-                previousCts.Dispose();
-            }
-            if (_realizedItems.TryGetValue(args.Element, out var previousItem))
-            {
-                previousItem.StopImageLoading();
-            }
-            var itemCts = CancellationTokenSource.CreateLinkedTokenSource(_navigationCt);
-            _realizedItemCts[args.Element] = itemCts;
-            _realizedItems[args.Element] = itemVM;
-            var ct = itemCts.Token;
-            
-            try
-            {
-                var image = fe.FindDescendant<Image>();
-                if (image == null) { return; }
+    void FileItemsRepeater_ElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
+    {
+        ReleaseRealizedElement(args.Element);
+        if (args.Element is not FrameworkElement fe || fe.DataContext is not IStorageItemViewModel itemVM) { return; }
 
-                _fadeOutAnim.Start(image, ct);
-                
-                fe.Height = _vm.FileDisplayMode switch
-                {
-                    FileDisplayMode.Line => 40,
-                    FileDisplayMode.Small => ListingImageConstants.SmallFileThumbnailImageHeight,
-                    FileDisplayMode.Midium => ListingImageConstants.MidiumFileThumbnailImageHeight,
-                    FileDisplayMode.Large => ListingImageConstants.LargeFileThumbnailImageHeight,
-                };
-                await itemVM.EnsureImageSizeRatioAsync(ct);
-                ct.ThrowIfCancellationRequested();
-                if (!_realizedItems.TryGetValue(args.Element, out var currentItem) || !ReferenceEquals(currentItem, itemVM)) { return; }
-                if (itemVM.ImageAspectRatioWH != null)
-                {
-                    fe.Width = (int)(itemVM.ImageAspectRatioWH.Value * fe.Height);
-                }
-                using (itemVM.ImageAspectRatioWH != null 
-                    ? Disposable.Empty
-                    : await _imageGeneratingLock.LockAsync(ct))
-                {
-                    // Note: ここでreturnすると読み込まれないケースが頻発する
-                    await itemVM.InitializeAsync(ct);
-                }
-                ct.ThrowIfCancellationRequested();
-                if (!_realizedItems.TryGetValue(args.Element, out currentItem) || !ReferenceEquals(currentItem, itemVM)) { return; }
+        _realizedItems[fe] = itemVM;
+        if (fe.FindDescendant<Image>() is not { } image) { return; }
+
+        var itemCts = CancellationTokenSource.CreateLinkedTokenSource(_thumbnailNavigationCt);
+        _realizedItemCts[fe] = itemCts;
+        var ct = itemCts.Token;
+        _fadeOutAnim.Start(image, ct);
+        fe.Height = sender == FileItemsRepeater_Small ? ListingImageConstants.SmallFileThumbnailImageHeight
+            : sender == FileItemsRepeater_Midium ? ListingImageConstants.MidiumFileThumbnailImageHeight
+            : ListingImageConstants.LargeFileThumbnailImageHeight;
+
+        if (!_thumbnailLoads.TryGetValue(itemVM, out var state))
+        {
+            state = new ThumbnailLoadingState(_thumbnailNavigationCt);
+            _thumbnailLoads.Add(itemVM, state);
+            state.ElementCount = 1;
+            LoadThumbnailAsync(itemVM, state).FireAndForgetSafe("ImageListupPage.LoadThumbnail");
+        }
+        else
+        {
+            state.ElementCount++;
+            SetRealizedElementWidth(fe, itemVM);
+            if (state.IsComplete)
+            {
                 _fadeInAnim.Start(image, ct);
             }
-            catch (OperationCanceledException) { }
+        }
+    }
+
+    async Task LoadThumbnailAsync(IStorageItemViewModel itemVM, ThumbnailLoadingState state)
+    {
+        var ct = state.Cancellation.Token;
+        await itemVM.EnsureImageSizeRatioAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        foreach (var (element, item) in _realizedItems.ToArray())
+        {
+            if (ReferenceEquals(item, itemVM) && element is FrameworkElement fe && _realizedItemCts.ContainsKey(element))
+            {
+                SetRealizedElementWidth(fe, itemVM);
+            }
+        }
+
+        using (itemVM.ImageAspectRatioWH != null ? Disposable.Empty : await _imageGeneratingLock.LockAsync(ct))
+        {
+            await itemVM.InitializeAsync(ct);
+        }
+        ct.ThrowIfCancellationRequested();
+        if (itemVM.Image == null)
+        {
+            Debug.WriteLine($"Thumbnail loading failed: {itemVM.Path}");
+        }
+        state.IsComplete = true;
+        foreach (var (element, item) in _realizedItems.ToArray())
+        {
+            if (ReferenceEquals(item, itemVM)
+                && _realizedItemCts.TryGetValue(element, out var itemCts)
+                && element.FindDescendant<Image>() is { } image)
+            {
+                _fadeInAnim.Start(image, itemCts.Token);
+            }
+        }
+    }
+
+    static void SetRealizedElementWidth(FrameworkElement element, IStorageItemViewModel itemVM)
+    {
+        if (itemVM.ImageAspectRatioWH is float ratio)
+        {
+            element.Width = (int)(ratio * element.Height);
+        }
+    }
+
+    void ReleaseRealizedElement(UIElement element)
+    {
+        if (_realizedItemCts.Remove(element, out var cts))
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+        else
+        {
+            _realizedItems.Remove(element);
+            return;
+        }
+
+        if (_realizedItems.Remove(element, out var itemVM) && _thumbnailLoads.TryGetValue(itemVM, out var state) && --state.ElementCount == 0)
+        {
+            _thumbnailLoads.Remove(itemVM);
+            state.Cancellation.Cancel();
+            state.Cancellation.Dispose();
+            itemVM.StopImageLoading();
         }
     }
 
     void FileItemsRepeater_Large_ElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
     {
-        if (_realizedItemCts.Remove(args.Element, out var cts))
-        {
-            cts.Cancel();
-            cts.Dispose();
-        }
-        if (_realizedItems.Remove(args.Element, out var itemVM))
-        {
-            itemVM.StopImageLoading();
-            if (args.Element.FindDescendant<Image>() is { }  imageControl)
-            {
-                _fadeOutAnim.Start(imageControl, _navigationCt);
-            }
-        }
+        ReleaseRealizedElement(args.Element);
     }
 
 
