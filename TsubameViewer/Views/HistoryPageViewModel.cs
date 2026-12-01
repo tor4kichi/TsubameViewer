@@ -58,6 +58,7 @@ public sealed partial class HistoryPageViewModel
     readonly AlbamRepository _albamRepository;
     readonly ThumbnailImageManager _thumbnailManager;
     private readonly FolderListingSettings _folderListingSettings;
+    int _historyVersion;
 
     public ObservableCollection<StorageItemViewModel> RecentlyItems { get; } = [];
 
@@ -108,52 +109,10 @@ public sealed partial class HistoryPageViewModel
 
     public override async Task OnNavigatedToAsync(INavigationParameters parameters, CancellationToken ct)
     {
-        async Task<StorageItemViewModel> ToStorageItemViewModel((string Path, DateTimeOffset LastAccessTime) entry)
-        {
-            var storageItem = await _sourceStorageItemsRepository.TryGetStorageItemFromPath(entry.Path);
-            if (storageItem == null) { throw new FileNotFoundException(entry.Path); }
-
-            var storageItemImageSource = new StorageItemImageSource(storageItem);
-            return new StorageItemViewModel(storageItemImageSource, _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository);
-        }
-
         try
         {
-            using var deferRefresh = FilteredItems.DeferRefresh();
             NowProcessing = true;
-
-            var recentlyAccessItems = _recentlyAccessRepository.GetItemsSortWithRecently(100);
-            if (recentlyAccessItems.Select(x => x.Path).SequenceEqual(RecentlyItems.Select(x => x.Path)) is false)
-            {
-                RecentlyItems.Clear();
-                foreach (var item in recentlyAccessItems)
-                {
-                    try
-                    {
-                        var itemVM = await ToStorageItemViewModel(item);
-                        RecentlyItems.Add(itemVM);
-                    }
-                    catch
-                    {
-                        _recentlyAccessRepository.Delete(item.Path);
-                    }
-
-                    ct.ThrowIfCancellationRequested();
-                }
-            }
-            else
-            {
-                var lastIntaractItemPath = _folderLastIntractItemManager.GetLastIntractItemName(nameof(SourceStorageItemsPageViewModel));
-                foreach (var item in RecentlyItems)
-                {
-                    item.RestoreThumbnailLoadingTask(ct);
-                    if (item.Name.Equals(lastIntaractItemPath, StringComparison.Ordinal))
-                    {
-                        item.ThumbnailChanged();
-                        break;
-                    }
-                }
-            }
+            var historyVersion = _historyVersion;
 
             DisposableBuilder db = new();
             this.ObservePropertyChanged(x => x.FilterText, false)
@@ -176,8 +135,78 @@ public sealed partial class HistoryPageViewModel
                 .AddTo(ref db);
 
             db.Build().RegisterTo(ct);
-
             _messenger.Register<ImageSourceFavoriteChanged>(this);
+
+            var recentlyAccessItems = _recentlyAccessRepository.GetItemsSortWithRecently(100);
+            if (recentlyAccessItems.Select(x => x.Path).SequenceEqual(RecentlyItems.Select(x => x.Path)) is false)
+            {
+                var existingItems = RecentlyItems.ToDictionary(x => x.Path, StringComparer.Ordinal);
+                RecentlyItems.Clear();
+                var lastIntaractItemPath = _folderLastIntractItemManager.GetLastIntractItemName(nameof(SourceStorageItemsPageViewModel));
+                var processedCount = 0;
+                foreach (var item in recentlyAccessItems)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (historyVersion != _historyVersion) { break; }
+
+                    if (!existingItems.TryGetValue(item.Path, out var itemVM))
+                    {
+                        Windows.Storage.IStorageItem? storageItem;
+                        try
+                        {
+                            storageItem = await _sourceStorageItemsRepository.TryGetStorageItemFromPath(item.Path);
+                        }
+                        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                        {
+                            throw;
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"Failed to load history item {item.Path}: {ex}");
+                            continue;
+                        }
+                        ct.ThrowIfCancellationRequested();
+                        if (historyVersion != _historyVersion) { break; }
+                        if (storageItem == null)
+                        {
+                            _recentlyAccessRepository.Delete(item.Path);
+                            continue;
+                        }
+
+                        var imageSource = new StorageItemImageSource(storageItem);
+                        itemVM = new StorageItemViewModel(imageSource, _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository);
+                    }
+                    else
+                    {
+                        itemVM.RestoreThumbnailLoadingTask(ct);
+                        itemVM.UpdateLastReadPosition();
+                        if (itemVM.Name.Equals(lastIntaractItemPath, StringComparison.Ordinal))
+                        {
+                            itemVM.ThumbnailChanged();
+                        }
+                    }
+
+                    RecentlyItems.Add(itemVM);
+                    if (++processedCount % 8 == 0)
+                    {
+                        await Task.Yield();
+                    }
+                }
+            }
+            else
+            {
+                var lastIntaractItemPath = _folderLastIntractItemManager.GetLastIntractItemName(nameof(SourceStorageItemsPageViewModel));
+                foreach (var item in RecentlyItems)
+                {
+                    item.RestoreThumbnailLoadingTask(ct);
+                    item.UpdateLastReadPosition();
+                    if (item.Name.Equals(lastIntaractItemPath, StringComparison.Ordinal))
+                    {
+                        item.ThumbnailChanged();
+                    }
+                }
+            }
+            ct.ThrowIfCancellationRequested();
             await base.OnNavigatedToAsync(parameters, ct);
         }
         finally
@@ -189,6 +218,7 @@ public sealed partial class HistoryPageViewModel
     [RelayCommand]
     async Task RemoveAllHistoryAsync()
     {
+        _historyVersion++;
         RecentlyItems.Clear();
         _recentlyAccessRepository.DeleteAll();
     }

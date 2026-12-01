@@ -91,7 +91,8 @@ public sealed partial class HistoryPage : Page, ITitlebarContentAware
     bool _isFirstItem;
     async void FoldersAdaptiveGridView_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
-        if (_navigationCt.IsCancellationRequested) { return; }
+        var navigationCt = _navigationCt;
+        if (navigationCt.IsCancellationRequested) { return; }
         if (args.Item is not IStorageItemViewModel itemVM) { return; }
 
         if (!args.InRecycleQueue)
@@ -115,10 +116,16 @@ public sealed partial class HistoryPage : Page, ITitlebarContentAware
                         Placement = PlacementMode.Bottom
                     });
             }
-            using (await _imageGenerationLock.LockAsync(_navigationCt))
+            try
             {
-                await itemVM.InitializeAsync(_navigationCt);
+                using (await _imageGenerationLock.LockAsync(navigationCt))
+                {
+                    if (!ReferenceEquals(sender.ItemFromContainer(args.ItemContainer), itemVM)) { return; }
+                    await itemVM.InitializeAsync(navigationCt);
+                }
             }
+            catch (OperationCanceledException) when (navigationCt.IsCancellationRequested) { return; }
+            if (navigationCt.IsCancellationRequested || !ReferenceEquals(sender.ItemFromContainer(args.ItemContainer), itemVM)) { return; }
             if (_isFirstItem)
             {
                 _isFirstItem = false;
