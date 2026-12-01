@@ -595,27 +595,46 @@ public sealed class SourceStorageItemsRepository
 #endif
     }
 
-    public async IAsyncEnumerable<(IStorageItem item, string token, string metadata)> GetTemporaryItems([EnumeratorCancellation] CancellationToken ct = default)
+    public async IAsyncEnumerable<(IStorageItem item, string token, string metadata)> GetTemporaryItems([EnumeratorCancellation] CancellationToken ct = default, int maxConcurrency = 1)
     {
 #if WINDOWS_UWP
-        var myItems = StorageApplicationPermissions.MostRecentlyUsedList.Entries;
-        
-        foreach (var item in myItems)
+        if (maxConcurrency < 1) { throw new ArgumentOutOfRangeException(nameof(maxConcurrency)); }
+        ct.ThrowIfCancellationRequested();
+        var list = StorageApplicationPermissions.MostRecentlyUsedList;
+        var entries = list.Entries.ToArray();
+
+        async Task<IStorageItem?> GetItemOrRemoveMissingAsync(string token)
         {
-            ct.ThrowIfCancellationRequested();
-            IStorageItem? storageItem = null;
             try
             {
-                storageItem = await StorageApplicationPermissions.MostRecentlyUsedList.GetItemAsync(item.Token);
+                return await list.GetItemAsync(token).AsTask(ct);
             }
-            catch (FileNotFoundException) 
+            catch (FileNotFoundException)
             {
-                StorageApplicationPermissions.MostRecentlyUsedList.Remove(item.Token);
+                list.Remove(token);
+                return null;
+            }
+        }
+
+        for (var start = 0; start < entries.Length; start += maxConcurrency)
+        {
+            ct.ThrowIfCancellationRequested();
+            var count = Math.Min(maxConcurrency, entries.Length - start);
+            var tasks = new Task<IStorageItem?>[count];
+            for (var i = 0; i < count; i++)
+            {
+                tasks[i] = GetItemOrRemoveMissingAsync(entries[start + i].Token);
             }
 
-            if (storageItem is not null)
+            var items = await Task.WhenAll(tasks);
+            for (var i = 0; i < count; i++)
             {
-                yield return (storageItem, item.Token, item.Metadata);
+                ct.ThrowIfCancellationRequested();
+                if (items[i] is { } storageItem)
+                {
+                    var entry = entries[start + i];
+                    yield return (storageItem, entry.Token, entry.Metadata);
+                }
             }
         }
 #else

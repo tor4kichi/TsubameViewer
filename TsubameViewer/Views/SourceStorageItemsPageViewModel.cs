@@ -262,11 +262,12 @@ public sealed partial class SourceStorageItemsPageViewModel
                 var items = (await _sourceStorageItemsRepository.GetParsistantItems(ct))
                     .Select(x => new StorageItemViewModel(new StorageItemImageSource(x.item), _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository))
                     .ToList();
-                items.Sort(_comparison);
+                SortByStoredOrder(items);
+                var existingPaths = new HashSet<string>(Folders.Skip(1).Select(folder => folder.Path), StringComparer.Ordinal);
                 foreach (var item in items)
                 {
                     if (item.Type == Core.Models.StorageItemTypes.Folder
-                        && !Folders.Skip(1).Any(folder => folder.Path.Equals(item.Path, StringComparison.Ordinal)))
+                        && existingPaths.Add(item.Path))
                     {
                         Folders.Add(item);
                     }
@@ -328,13 +329,13 @@ public sealed partial class SourceStorageItemsPageViewModel
                 do
                 {
                     version = _tempItemsVersion;
-                    items = await _sourceStorageItemsRepository.GetTemporaryItems(ct)
+                    items = await _sourceStorageItemsRepository.GetTemporaryItems(ct, maxConcurrency: 8)
                         .Select(x => new StorageItemViewModel(new StorageItemImageSource(x.item), _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository))
                         .ToListAsync(ct);
                 }
                 while (version != _tempItemsVersion);
 
-                items.Sort(_comparison);
+                SortByStoredOrder(items);
                 items.Reverse();
                 TempItems.Clear();
                 foreach (var item in items)
@@ -347,6 +348,20 @@ public sealed partial class SourceStorageItemsPageViewModel
         {
             Debug.WriteLine(ex.ToString());
         }
+    }
+
+    void SortByStoredOrder(List<StorageItemViewModel> items)
+    {
+        var orders = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            if (!orders.ContainsKey(item.Path))
+            {
+                orders.Add(item.Path, _sourceStorageItemsRepository.GetOrderFromPath(item.Path));
+            }
+        }
+
+        items.Sort((x, y) => orders[x.Path].CompareTo(orders[y.Path]));
     }
 
     void RemoveItem(string path)
