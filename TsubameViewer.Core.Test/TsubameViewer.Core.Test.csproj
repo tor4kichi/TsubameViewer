@@ -121,6 +121,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="ArchiveDirectoryNavigationTest.cs" />
+    <Compile Include="FolderStructureCacheContextTest.cs" />
+    <Compile Include="ThumbnailImageSizeTest.cs" />
     <Compile Include="SourceStorageItemsRepositoryTest.cs" />
     <Compile Include="XamlCancellationHelperTest.cs" />
     <Compile Include="..\TsubameViewer\R3\XamlCancellationHelper.cs">
