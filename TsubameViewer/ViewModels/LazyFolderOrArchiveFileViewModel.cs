@@ -164,7 +164,8 @@ public sealed partial class LazyFolderOrArchiveFileViewModel : ObservableObject,
         _manualCts?.Cancel();
         _manualCts?.Dispose();
         _manualCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        ct = _manualCts.Token;
+        var manualCts = _manualCts;
+        ct = manualCts.Token;
 
         // ItemsRepeaterの読み込み順序が対応するためキャンセルが必要
         // ItemsRepeaterは表示しない先の方まで一度サイズを確認するために読み込みを掛けようとする
@@ -177,6 +178,7 @@ public sealed partial class LazyFolderOrArchiveFileViewModel : ObservableObject,
             _status = LoadingStatus.PendingLoad;
 
             await EnsureStorageItemAsync(ct);
+            ct.ThrowIfCancellationRequested();
             Guard.IsNotNull(Item);
 
             _status = LoadingStatus.NowLoading;
@@ -186,6 +188,7 @@ public sealed partial class LazyFolderOrArchiveFileViewModel : ObservableObject,
                 if (Item == null) { return; }
                 using (var stream = await _thumbnailImageService.EnsureGetImageStreamAsync(Item, imageQuality: 0.5f, ct: ct))
                 {
+                    ct.ThrowIfCancellationRequested();
                     if (stream is null || stream.Size == 0) { return; }
                     if (_status is not LoadingStatus.NowLoading) { return; }
 
@@ -193,8 +196,9 @@ public sealed partial class LazyFolderOrArchiveFileViewModel : ObservableObject,
                     using (await _imageLoadingLock.LockAsync(ct))
                     {
                         if (_status is not LoadingStatus.NowLoading) { return; }
-                        var image = Image ?? new BitmapImage() { AutoPlay = false };
+                        var image = new BitmapImage() { AutoPlay = false };
                         await image.SetSourceAsync(stream).AsTask(ct);
+                        ct.ThrowIfCancellationRequested();
                         Image = image;
                     }
                 }
@@ -205,7 +209,10 @@ public sealed partial class LazyFolderOrArchiveFileViewModel : ObservableObject,
         }
         catch (OperationCanceledException)
         {
-            Status =  LoadingStatus.NowLoading;
+            if (ReferenceEquals(_manualCts, manualCts))
+            {
+                Status = LoadingStatus.PendingLoad;
+            }
         }
         catch (NotSupportedImageFormatException ex)
         {
@@ -238,7 +245,9 @@ public sealed partial class LazyFolderOrArchiveFileViewModel : ObservableObject,
     {
         if (Item == null)
         {
-            Item = await _imageCollectionContext.GetFolderOrArchiveFileAtAsync(_itemIndex, _fileSortType, ct);
+            var item = await _imageCollectionContext.GetFolderOrArchiveFileAtAsync(_itemIndex, _fileSortType, ct);
+            ct.ThrowIfCancellationRequested();
+            Item = item;
             Name = Item.Name;
             Path = Item.Path;
             DateCreated = Item.DateCreated;
@@ -450,7 +459,8 @@ public sealed partial class LazyCacheFolderOrArchiveFileViewModel : ObservableOb
         _manualCts?.Cancel();
         _manualCts?.Dispose();
         _manualCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        ct = _manualCts.Token;
+        var manualCts = _manualCts;
+        ct = manualCts.Token;
 
         // ItemsRepeaterの読み込み順序が対応するためキャンセルが必要
         // ItemsRepeaterは表示しない先の方まで一度サイズを確認するために読み込みを掛けようとする
@@ -473,16 +483,17 @@ public sealed partial class LazyCacheFolderOrArchiveFileViewModel : ObservableOb
 
                 using (var stream = await _thumbnailImageService.EnsureGetImageStreamAsync(Item, null, imageQuality: 0.5f, ct: ct))
                 {
+                    ct.ThrowIfCancellationRequested();
                     if (stream is null || stream.Size == 0) { return; }
                     if (_status is not LoadingStatus.NowLoading) { return; }
 
                     stream.Seek(0);
 
-                    // BitmapImageを使い回すため、並列処理のワーストケースでは同一BtmapImageに対して同時操作が発生しうる
-                    var image = Image ?? new BitmapImage() { AutoPlay = false };
-                    Image = image;
+                    var image = new BitmapImage() { AutoPlay = false };
                     if (_status is not LoadingStatus.NowLoading) { return; }
                     await image.SetSourceAsync(stream).AsTask(ct);
+                    ct.ThrowIfCancellationRequested();
+                    Image = image;
                 }
 
                 // Note: 20msぐらい掛かるのでInitializeで実行
@@ -495,7 +506,10 @@ public sealed partial class LazyCacheFolderOrArchiveFileViewModel : ObservableOb
         }
         catch (OperationCanceledException)
         {
-            Status = LoadingStatus.NowLoading;
+            if (ReferenceEquals(_manualCts, manualCts))
+            {
+                Status = LoadingStatus.PendingLoad;
+            }
         }
         catch (NotSupportedImageFormatException ex)
         {
@@ -544,6 +558,7 @@ public sealed partial class LazyCacheFolderOrArchiveFileViewModel : ObservableOb
                 throw;
             }
 
+            ct.ThrowIfCancellationRequested();
             Item = new StorageItemImageSource(storageItem);
             //Name = Item.Name;
             //Path = Item.Path;

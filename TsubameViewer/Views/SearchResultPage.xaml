@@ -24,66 +24,15 @@
                   x:DataType="vm:SearchResultPageViewModel">
       <uwpControls:DockPanel>
         <StackPanel Orientation="Horizontal"
-                    Grid.Column="1"
-                    uwpControls:DockPanel.Dock="Right">
-
+                    uwpControls:DockPanel.Dock="Right"
+                    Spacing="8">
+          <Button Content="{x:Bind PinLabel, Mode=OneWay}" Click="PinSearch_Click" />
+          <Button Click="RefreshSearch_Click"
+                  ToolTipService.ToolTip="{i18nExt:Localize Key=Refresh}"
+                  AutomationProperties.Name="{i18nExt:Localize Key=Refresh}">
+            <SymbolIcon Symbol="Refresh" />
+          </Button>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" uwpControls:DockPanel.Dock="Left">
-        </StackPanel>
-
-        <AutoSuggestBox PlaceholderText="{i18nExt:Localize Key=Search_FromAll}"
-                        Text="{x:Bind FilterText, Mode=TwoWay}"
-                        QueryIcon="Find"
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center"
-                        x:Name="AutoSuggestBox"
-                        Padding="0"
-                        Width="196"
-                        TextMemberPath="Title"
-                        UpdateTextOnSelect="False"
-                        AutoMaximizeSuggestionArea="True"
-                        IsSuggestionListOpen="True"
-                        IsFocusEngagementEnabled="True"
-                        UseSystemFocusVisuals="True"
-                        TextChanged="AutoSuggestBox_TextChanged"
-                        SuggestionChosen="AutoSuggestBox_SuggestionChosen"
-                        Loaded="PrimaryWindowCoreLayout_Loaded"
-                        Unloaded="AutoSuggestBox_Unloaded"
-                        FocusVisualSecondaryBrush="{ThemeResource SystemAccentColor}"
-                        AccessKey="F"
-                        AccessKeyInvoked="AutoSuggestBox_AccessKeyInvoked"
-                        QuerySubmitted="AutoSuggestBox_QuerySubmitted">
-          <AutoSuggestBox.TextBoxStyle>
-            <Style TargetType="TextBox">
-              <Setter Property="IsSpellCheckEnabled"
-                      Value="False" />
-            </Style>
-          </AutoSuggestBox.TextBoxStyle>
-          <i:Interaction.Behaviors>
-            <!--<i:EventTriggerBehavior EventName="QuerySubmitted">
-      <i:InvokeCommandAction Command="{x:Bind _vm.SearchQuerySubmitCommand}" InputConverter="{StaticResource AutoSuggestBoxQuerySubmittedEventArgsConverter}" />
-    </i:EventTriggerBehavior>-->
-            <uiNavigation:UINavigationTriggerBehavior Kind="Cancel"
-                                                      IsRequireFocus="True">
-              <i:CallMethodAction TargetObject="{Binding ElementName=AutoSuggestBox}"
-                                     MethodName="RemoveFocusEngagement" />
-            </uiNavigation:UINavigationTriggerBehavior>
-          </i:Interaction.Behaviors>
-
-          <AutoSuggestBox.KeyboardAccelerators>
-            <KeyboardAccelerator Key="F"
-                                 Modifiers="Control"
-                                 Invoked="KeyboardAccelerator_Invoked" />
-          </AutoSuggestBox.KeyboardAccelerators>
-
-          <AutoSuggestBox.ItemTemplate>
-            <DataTemplate>
-              <TextBlock Text="{Binding Name}"
-                         FontSize="12"
-                         TextWrapping="Wrap" />
-            </DataTemplate>
-          </AutoSuggestBox.ItemTemplate>
-        </AutoSuggestBox>
       </uwpControls:DockPanel>
     </DataTemplate>
 
@@ -102,14 +51,82 @@
                   Background="{ThemeResource ApplicationContentBackgroundBrush}"
                   Padding="8 8 8 0"
                   Margin="0 24 0 0">
-        <StackPanel Orientation="Horizontal"
-                    Margin="8 0"
-                    HorizontalAlignment="Right">
+        <uwpControls:DockPanel Margin="8 0">
+          <TextBlock Text="{x:Bind _vm.ScopeDescription, Mode=OneWay}"
+                     TextWrapping="Wrap"
+                     Margin="8 4"
+                     uwpControls:DockPanel.Dock="Bottom"
+                     HorizontalAlignment="Right"/>
+          <Button Content="{i18nExt:Localize Key=Search_ChooseScope}"
+                  Click="SearchScope_Click"
+                  uwpControls:DockPanel.Dock="Right" />
+          <AutoSuggestBox PlaceholderText="{i18nExt:Localize Key=Search_FromAll}"
+                          Text="{x:Bind _vm.FilterText, Mode=TwoWay}"
+                          QueryIcon="Find"
+                          x:Name="AutoSuggestBox"
+                          Margin="0 0 8 0"
+                          TextMemberPath="Title"
+                          UpdateTextOnSelect="False"
+                          AutoMaximizeSuggestionArea="True"
+                          IsSuggestionListOpen="True"
+                          IsFocusEngagementEnabled="True"
+                          UseSystemFocusVisuals="True"
+                          TextChanged="AutoSuggestBox_TextChanged"
+                          SuggestionChosen="AutoSuggestBox_SuggestionChosen"
+                          Loaded="PrimaryWindowCoreLayout_Loaded"
+                          Unloaded="AutoSuggestBox_Unloaded"
+                          FocusVisualSecondaryBrush="{ThemeResource SystemAccentColor}"
+                          AccessKey="F"
+                          AccessKeyInvoked="AutoSuggestBox_AccessKeyInvoked"
+                          QuerySubmitted="AutoSuggestBox_QuerySubmitted"
+                          VerticalAlignment="Top">
+            <AutoSuggestBox.TextBoxStyle>
+              <Style TargetType="TextBox">
+                <Setter Property="IsSpellCheckEnabled" Value="False" />
+              </Style>
+            </AutoSuggestBox.TextBoxStyle>
+            <i:Interaction.Behaviors>
+              <uiNavigation:UINavigationTriggerBehavior Kind="Cancel" IsRequireFocus="True">
+                <i:CallMethodAction TargetObject="{Binding ElementName=AutoSuggestBox}"
+                                    MethodName="RemoveFocusEngagement" />
+              </uiNavigation:UINavigationTriggerBehavior>
+            </i:Interaction.Behaviors>
+            <AutoSuggestBox.KeyboardAccelerators>
+              <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="KeyboardAccelerator_Invoked" />
+            </AutoSuggestBox.KeyboardAccelerators>
+            <AutoSuggestBox.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap" />
+              </DataTemplate>
+            </AutoSuggestBox.ItemTemplate>
+          </AutoSuggestBox>
+        </uwpControls:DockPanel>
+        <uwpControls:DockPanel 
+                    Margin="8 0">
+          <DropDownButton Content="{x:Bind _vm.SortLabel, Mode=OneWay}"
+                          ToolTipService.ToolTip="{i18nExt:Localize Key=FileSortTitle}"
+                          AutomationProperties.Name="{i18nExt:Localize Key=FileSortTitle}"
+                          CornerRadius="4"
+                          uwpControls:DockPanel.Dock="Left">
+            <DropDownButton.Flyout>
+              <MenuFlyout>
+                <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.TitleAscending}"
+                                Click="SortTitleAscending_Click" />
+                <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.TitleDecending}"
+                                Click="SortTitleDescending_Click" />
+                <MenuFlyoutItem Text="{i18nExt:Localize Key=Search_CreatedAscending}"
+                                Click="SortCreatedAscending_Click" />
+                <MenuFlyoutItem Text="{i18nExt:Localize Key=Search_CreatedDescending}"
+                                Click="SortCreatedDescending_Click" />
+              </MenuFlyout>
+            </DropDownButton.Flyout>
+          </DropDownButton>
           <TextBlock Margin="0 0 0 0"
-                     VerticalAlignment="Center">
+                     VerticalAlignment="Center"
+                     HorizontalAlignment="Right">
             <Run Text="{x:Bind _vm.HitCount, Mode=OneWay, Converter={StaticResource LocalizeKeyAsParametersConverter}, ConverterParameter='Search_DisplayItemsCount'}" />
           </TextBlock>
-        </StackPanel>
+        </uwpControls:DockPanel>
       </StackPanel>
       <uwpControls1:AdaptiveGridView ItemsSource="{Binding Source={StaticResource SearchResultItemsViewSource}}"
                                     x:Name="FoldersAdaptiveGridView"
@@ -121,7 +138,7 @@
                                     DesiredWidth="{StaticResource FolderGridViewItemWidth}"
                                     ItemHeight="160"
                                     IsItemClickEnabled="True"
-                                    ItemClickCommand="{Binding OpenFolderItemCommand}"
+                                    ItemClick="FoldersAdaptiveGridView_ItemClick"
                                     IsSynchronizedWithCurrentItem="False"
                                     SelectionMode="None"
                                     XYFocusDownNavigationStrategy="NavigationDirectionDistance"
@@ -131,8 +148,19 @@
           <GroupStyle>
             <GroupStyle.HeaderTemplate>
               <DataTemplate x:DataType="vm:ItemsGroupedByFolderViewModel">
-                <StackPanel>
-                  <TextBlock Text="{Binding Name}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  <Button ToolTipService.ToolTip="{i18nExt:Localize Key=Search_FolderActions}"
+                          AutomationProperties.Name="{i18nExt:Localize Key=Search_FolderActions}">
+                    <SymbolIcon Symbol="More" />
+                    <Button.Flyout>
+                      <MenuFlyout>
+                        <MenuFlyoutItem Text="{i18nExt:Localize Key=Search_OpenFolderList}"
+                                        Tag="{x:Bind FolderPath}"
+                                        Click="OpenResultFolder_Click" />
+                      </MenuFlyout>
+                    </Button.Flyout>
+                  </Button>
                 </StackPanel>
               </DataTemplate>
             </GroupStyle.HeaderTemplate>

@@ -51,6 +51,9 @@
   <MenuFlyoutItem x:Name="StorageItemDeleteMenuItem"
                   Text="{i18nExt:Localize Key=Delete}" />
 
+  <MenuFlyoutItem x:Name="AddFolderToAppMenuItem"
+                  Text="{i18nExt:Localize Key=AddFolderToAppMenu}"
+                  Click="AddFolderToAppMenuItem_Click" />
   <MenuFlyoutItem x:Name="RemoveFromAccessListMenuItem"
                   Text="{i18nExt:Localize Key=RemoveSourceFolderFromApp}" />
 </MenuFlyout>

@@ -20,6 +20,9 @@
       NavigationCacheMode="Enabled">
 
   <Page.Resources>
+    <myFlyouts:StorageItemMenuFlyout x:Key="AccessHistoryStorageItemMenuFlyout"
+                                     IsRootPage="True"
+                                     IsAccessHistory="True" />
     <DataTemplate x:Name="TitlebarContent"
                   x:DataType="vm:SourceStorageItemsPageViewModel">
       <uwpControls:DockPanel>
@@ -127,7 +130,7 @@
                                        ItemClickCommand="{x:Bind _vm.OpenSourceCommand}"
                                        IsSynchronizedWithCurrentItem="False"
                                        SelectionMode="None"
-                                       ContextFlyout="{StaticResource RootPageStorageItemMenuFlyout}">
+                                       ContextFlyout="{StaticResource AccessHistoryStorageItemMenuFlyout}">
 
           <GridView.Header>
             <Grid Visibility="{x:Bind _vm.TempItems.Count, Mode=OneWay, Converter={StaticResource ZeroToVisibleConverter}}"

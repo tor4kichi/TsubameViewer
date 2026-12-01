@@ -650,30 +650,51 @@ public sealed class ThumbnailImageManager
         };
     }
 
-    public async ValueTask<ThumbnailSize?> PrepareThumbnailSizeAsync(StorageFile file, CancellationToken ct)
+    private static readonly AsyncLock _imageSizeLock = new AsyncLock(4);
+
+    internal static async Task<(uint Width, uint Height)> ReadImageSizeAsync(StorageFile file, CancellationToken ct)
     {
+        using var releaser = await _imageSizeLock.LockAsync(ct);
+        (uint Width, uint Height)? size = null;
         try
         {
-            using(var handle = file.CreateSafeFileHandle(FileAccess.Read))
-            using (var fileStream = new FileStream(handle, FileAccess.Read))
+            size = await Task.Run<(uint Width, uint Height)?>(() =>
             {
-                var imageInfo = SKBitmap.DecodeBounds(fileStream);
-                if (imageInfo != SKImageInfo.Empty)
+                using var handle = file.CreateSafeFileHandle(FileAccess.Read);
+                using var stream = new FileStream(handle, FileAccess.Read);
+                using var codec = SKCodec.Create(stream);
+                if (codec == null || codec.Info.Width <= 0 || codec.Info.Height <= 0) { return null; }
+                var info = codec.Info;
+                return codec.EncodedOrigin switch
                 {
-                    return SetThumbnailSize(file.Path, imageInfo);
-                }
-            }
-            var props = await file.Properties.GetImagePropertiesAsync();
-            var replacedId = ToId(file.Path);
-            var size=  SetThumbnailSize_Internal(replacedId, props.Width, props.Height);
-            return new ThumbnailSize()
-            {
-                Width = props.Width,
-                Height = props.Height,
-                RatioWH = (float)props.Width / props.Height
-            };
+                    SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom
+                        => ((uint)info.Height, (uint)info.Width),
+                    _ => ((uint)info.Width, (uint)info.Height),
+                };
+            }, ct);
         }
-        catch { return null; }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is COMException || ex is NotSupportedException
+            || ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is BadImageFormatException || ex is TypeInitializationException)
+        {
+            Debug.WriteLine($"SkiaSharp could not read image size for {file.Path}: {ex}");
+        }
+
+        ct.ThrowIfCancellationRequested();
+        if (size.HasValue)
+        {
+            return size.Value;
+        }
+
+        var properties = await file.Properties.GetImagePropertiesAsync().AsTask(ct);
+        ct.ThrowIfCancellationRequested();
+        return (properties.Width, properties.Height);
+    }
+
+    public async ValueTask<ThumbnailSize?> PrepareThumbnailSizeAsync(StorageFile file, CancellationToken ct)
+    {
+        var size = await ReadImageSizeAsync(file, ct);
+        ct.ThrowIfCancellationRequested();
+        return SetThumbnailSize(file.Path, size.Width, size.Height);
     }
 
     #endregion
@@ -1213,7 +1234,7 @@ public sealed class ThumbnailImageManager
     }
 
 
-    readonly Regex _coverFileNameRegex = new Regex("cover", RegexOptions.IgnoreCase);
+    static readonly Regex _coverFileNameRegex = new Regex("cover", RegexOptions.IgnoreCase);
     private async ValueTask<bool> ZipFileThumbnailImageWriteToStreamAsync(StorageFile file, Stream outputStream, float imageQuality, CancellationToken ct)
     {
         using (var fileHandle = file.CreateSafeFileHandle(FileAccess.Read))
@@ -1238,14 +1259,33 @@ public sealed class ThumbnailImageManager
         using (var fileStream = new FileStream(fileHandle, FileAccess.Read))
         using (var rarArchive = RarArchive.OpenArchive(fileStream))
         {
-            if ((rarArchive.Entries.FirstOrDefault(x => _coverFileNameRegex.IsMatch(x.Key) && SupportedFileTypesHelper.IsSupportedImageFileExtension(x.Key))
-                ?? rarArchive.Entries.FirstOrDefault(x => SupportedFileTypesHelper.IsSupportedImageFileExtension(x.Key))) is RarArchiveEntry entry)
+            if (FindRarThumbnailEntry(rarArchive.Entries, x => x.Key, _folderListingSettings.RarThumbnailSearchLimit, ct) is RarArchiveEntry entry)
             {
                 await TranscodeThumbnailImageToStreamAsync(file.Path, () => new(entry.OpenEntryStream()), outputStream, imageQuality, EncodingForFolderOrArchiveFileThumbnailBitmap, ct);
                 return true;
             }
             else { return false; }
         }
+    }
+
+    internal static T? FindRarThumbnailEntry<T>(IEnumerable<T> entries, Func<T, string> getKey, int limit, CancellationToken ct) where T : class
+    {
+        T? firstImage = null;
+        ct.ThrowIfCancellationRequested();
+        using var enumerator = entries.GetEnumerator();
+        for (var i = 0; i < limit; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!enumerator.MoveNext()) { break; }
+            var entry = enumerator.Current;
+            var key = getKey(entry);
+            if (SupportedFileTypesHelper.IsSupportedImageFileExtension(key))
+            {
+                if (_coverFileNameRegex.IsMatch(key)) { return entry; }
+                firstImage ??= entry;
+            }
+        }
+        return firstImage;
     }
 
     private async ValueTask<bool> SevenZipFileThumbnailImageWriteToStreamAsync(StorageFile file, Stream outputStream, float imageQuality, CancellationToken ct)

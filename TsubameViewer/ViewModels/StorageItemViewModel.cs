@@ -97,6 +97,7 @@ public sealed partial class StorageItemViewModel : ObservableObject, IStorageIte
     
     public StorageItemTypes Type { get; }
     public bool StorageItemTypesIsFolder => Type is StorageItemTypes.Folder;
+    public bool StorageItemTypesIsFolderOrArchive => Type is StorageItemTypes.Folder or StorageItemTypes.Archive or StorageItemTypes.ArchiveFolder;
 
     [ObservableProperty]
     double _readParcentage;
@@ -159,6 +160,8 @@ public sealed partial class StorageItemViewModel : ObservableObject, IStorageIte
         _manualCts = null;
         IsInitialized = false;
         IsRequestImageLoading = false;
+        _isRequireLoadImageWhenRestored = true;
+        Image = null;
     }
 
     readonly static Core.AsyncLock _asyncLock = new(Math.Max(1, Environment.ProcessorCount));
@@ -176,7 +179,8 @@ public sealed partial class StorageItemViewModel : ObservableObject, IStorageIte
         _manualCts?.Cancel();
         _manualCts?.Dispose();
         _manualCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        ct = _manualCts.Token;
+        var manualCts = _manualCts;
+        ct = manualCts.Token;
 
         // ItemsRepeaterの読み込み順序が対応するためキャンセルが必要
         // ItemsRepeaterは表示しない先の方まで一度サイズを確認するために読み込みを掛けようとする
@@ -199,6 +203,7 @@ public sealed partial class StorageItemViewModel : ObservableObject, IStorageIte
 
             using (var stream = await _thumbnailImageService.EnsureGetImageStreamAsync(Item, imageQuality: 0.5f, ct: ct))
             {
+                ct.ThrowIfCancellationRequested();
                 if (stream is null || stream.Size == 0) { return; }
                 
                 ImageAspectRatioWH = _thumbnailImageService.GetCachedThumbnailSize(Item)?.RatioWH;
@@ -207,8 +212,9 @@ public sealed partial class StorageItemViewModel : ObservableObject, IStorageIte
                 stream.Seek(0);
                 using (await _imageLoadingLock.LockAsync(ct))
                 {
-                    var image = Image ?? new BitmapImage() { AutoPlay = false };
+                    var image = new BitmapImage() { AutoPlay = false };
                     await image.SetSourceAsync(stream).AsTask(ct);
+                    ct.ThrowIfCancellationRequested();
                     Image = image;
                 }
            }            
@@ -218,8 +224,11 @@ public sealed partial class StorageItemViewModel : ObservableObject, IStorageIte
         }
         catch (OperationCanceledException)
         {
-            _isRequireLoadImageWhenRestored = true;
-            IsInitialized = false;
+            if (ReferenceEquals(_manualCts, manualCts))
+            {
+                _isRequireLoadImageWhenRestored = true;
+                IsInitialized = false;
+            }
 
             Debug.WriteLine("ImageLoading Canceled");
         }

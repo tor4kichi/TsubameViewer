@@ -38,9 +38,13 @@ public sealed partial class AppShellViewModel
     , IRecipient<SourceStorageItemMovedOrRenameMessage>
     , IRecipient<SourceStorageItemIgnoringRequestMessage>
     , IRecipient<SourceStorageItemReorderedMessage>
+    , IRecipient<SearchPinsChangedMessage>
 {
     readonly IMessenger _messenger;
     readonly FolderContainerTypeManager _folderContainerTypeManager;
+    readonly DispatcherQueue _dispatcherQueue;
+    readonly SearchResultsRepository _searchResultsRepository;
+    readonly ApplicationSettings _applicationSettings;
 
     public List<object> HeaderMenuItems { get; }
     public ObservableCollection<object> MenuItems { get;  }
@@ -52,6 +56,7 @@ public sealed partial class AppShellViewModel
         ApplicationSettings applicationSettings,
         NavigationStackRepository restoreNavigationManager,
         SourceStorageItemsRepository sourceStorageItemsRepository,
+        SearchResultsRepository searchResultsRepository,
         FolderContainerTypeManager folderContainerTypeManager,
         SourceChoiceCommand sourceChoiceCommand,
         RefreshNavigationCommand refreshNavigationCommand,
@@ -61,9 +66,12 @@ public sealed partial class AppShellViewModel
         )
     {                        
         _messenger = messenger;
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         ApplicationSettings = applicationSettings;
+        _applicationSettings = applicationSettings;
         RestoreNavigationManager = restoreNavigationManager;
         SourceStorageItemsRepository = sourceStorageItemsRepository;
+        _searchResultsRepository = searchResultsRepository;
         _folderContainerTypeManager = folderContainerTypeManager;
         SourceChoiceCommand = sourceChoiceCommand;
         SourceChoiceCommand.OpenAfterChoice = true;
@@ -86,11 +94,10 @@ public sealed partial class AppShellViewModel
 
     void IRecipient<SourceStorageItemRemovedMessage>.Receive(SourceStorageItemRemovedMessage message)
     {
-        Observable.NextFrame()
-            .Subscribe(this, (_, s) =>
-            {
-                s.RefreshFolderSubItems();
-            });
+        if (!_dispatcherQueue.TryEnqueue(RefreshFolderSubItems))
+        {
+            throw new InvalidOperationException("Could not update the app menu after removing a folder.");
+        }
     }
 
     void IRecipient<SourceStorageItemAddedMessage>.Receive(SourceStorageItemAddedMessage message)
@@ -113,6 +120,14 @@ public sealed partial class AppShellViewModel
         RefreshFolderSubItems();
     }
 
+    void IRecipient<SearchPinsChangedMessage>.Receive(SearchPinsChangedMessage message)
+    {
+        if (!_dispatcherQueue.TryEnqueue(RefreshFolderSubItems))
+        {
+            throw new InvalidOperationException("Could not update pinned searches.");
+        }
+    }
+
 
     public void RefreshFolderSubItems()
     {
@@ -120,6 +135,25 @@ public sealed partial class AppShellViewModel
         foreach (var headerItem in HeaderMenuItems)
         {
             MenuItems.Add(headerItem);
+        }
+
+        var pinnedSearches = _searchResultsRepository.GetPinned();
+        if (pinnedSearches.Count > 0)
+        {
+            var pinnedSearchesMenu = new MenuSubItemViewModel(_applicationSettings)
+            {
+                Title = "Search_Pinned".Translate(),
+            };
+            foreach (var search in pinnedSearches)
+            {
+                pinnedSearchesMenu.Items.Add(new MenuItemViewModel
+                {
+                    PageType = nameof(Views.SearchResultPage),
+                    Parameters = new NavigationParameters(("searchId", search.Id)),
+                    Title = $"\"{search.Query}\"",
+                });
+            }
+            MenuItems.Add(pinnedSearchesMenu);
         }
 
         foreach (var entry in SourceStorageItemsRepository.GetParsistantItemsFromCache().AsValueEnumerable().OrderBy(x => x.Order))
@@ -415,6 +449,25 @@ public class MenuItemInvokeActionViewModel
 
 public class MenuSubItemViewModel : MenuItemViewModel
 {
+    private readonly ApplicationSettings _applicationSettings;
+    private bool _isExpanded;
+
+    public MenuSubItemViewModel(ApplicationSettings applicationSettings)
+    {
+        _applicationSettings = applicationSettings;
+        _isExpanded = applicationSettings.IsPinnedSearchesExpanded;
+    }
+
     public ObservableCollection<object> Items { get; } = new();
     public object? Icon { get; set; }
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded == value) { return; }
+            _isExpanded = value;
+            _applicationSettings.IsPinnedSearchesExpanded = value;
+        }
+    }
 }

@@ -10,8 +10,14 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
+using System.Threading.Tasks;
+using System.Diagnostics;
+using TsubameViewer.Contracts.Notification;
 using TsubameViewer.Core;
 using TsubameViewer.Core.Models.ImageViewer.ImageSource;
+using TsubameViewer.Core.Models.Navigation;
+using TsubameViewer.Core.Models.SourceFolders;
+using TsubameViewer.Services.Navigation;
 using TsubameViewer.ViewModels;
 using TsubameViewer.ViewModels.PageNavigation;
 using Windows.Foundation;
@@ -78,6 +84,15 @@ public sealed partial class SearchResultPage : Page, ITitlebarContentAware
     {
         _navigationCt = this.GetCancellationTokenOnNavigatingFrom();
 
+        _messenger.Register<RequestConnectedAnimationMessage>(this, (r, m) =>
+        {
+            var itemVM = _vm.SearchResultItems
+                .SelectMany(x => x.Items)
+                .FirstOrDefault(x => x.Path.Equals(m.TargetItemPath, StringComparison.Ordinal));
+            var container = itemVM is null ? null : FoldersAdaptiveGridView.ContainerFromItem(itemVM);
+            m.Reply(Task.FromResult<UIElement?>(container as UIElement));
+        });
+
         _messenger.Register<LatestContentViewUpdateMessage>(this, (r, m) =>
         {
             var itemVM = _vm.SearchResultItems.SelectMany(x => x.Items).FirstOrDefault(x => x.Path.Equals(m.Value, StringComparison.Ordinal));
@@ -88,8 +103,120 @@ public sealed partial class SearchResultPage : Page, ITitlebarContentAware
 
     protected override void OnNavigatingFrom(NavigatingCancelEventArgs e)
     {
+        _messenger.Unregister<RequestConnectedAnimationMessage>(this);
         _messenger.Unregister<LatestContentViewUpdateMessage>(this);
         base.OnNavigatingFrom(e);
+    }
+
+    async void FoldersAdaptiveGridView_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not IStorageItemViewModel item)
+        {
+            return;
+        }
+        try
+        {
+            if (item is CachedSearchItemViewModel cached)
+            {
+                await cached.EnsureStorageItemAsync(_navigationCt);
+            }
+            if (_vm.OpenFolderItemCommand.CanExecute(item))
+            {
+                _vm.OpenFolderItemCommand.Execute(item);
+            }
+        }
+        catch (OperationCanceledException) when (_navigationCt.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            _messenger.Send(new StorageItemNotFoundMessage(item.Path));
+        }
+    }
+
+    void PinSearch_Click(object sender, RoutedEventArgs e) => _vm.TogglePin();
+
+    void RefreshSearch_Click(object sender, RoutedEventArgs e) => _vm.RefreshSearch();
+
+    void SortTitleAscending_Click(object sender, RoutedEventArgs e) => _vm.SetSortOrder(SearchSortOrder.TitleAscending);
+
+    void SortTitleDescending_Click(object sender, RoutedEventArgs e) => _vm.SetSortOrder(SearchSortOrder.TitleDescending);
+
+    void SortCreatedAscending_Click(object sender, RoutedEventArgs e) => _vm.SetSortOrder(SearchSortOrder.CreatedAscending);
+
+    void SortCreatedDescending_Click(object sender, RoutedEventArgs e) => _vm.SetSortOrder(SearchSortOrder.CreatedDescending);
+
+    async void OpenResultFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem { Tag: string path })
+        {
+            var parameters = new NavigationParameters((PageNavigationConstants.GeneralPathKey, Uri.EscapeDataString(path)));
+            var result = await _messenger.NavigateAsync(nameof(FolderListupPage), parameters);
+            if (!result.IsSuccess)
+            {
+                _messenger.SendShowTextNotificationMessage("Search_OpenFolderFailed".Translate(path));
+            }
+        }
+    }
+
+    async void SearchScope_Click(object sender, RoutedEventArgs e)
+    {
+        var current = _vm.CurrentSearch;
+        if (current is null)
+        {
+            return;
+        }
+        var panel = new StackPanel { Spacing = 8 };
+        var all = new RadioButton { Content = "Search_AllRegistered".Translate(), GroupName = "SearchScope", IsChecked = current.Scope == SearchScopeKind.AllRegisteredFolders };
+        var selected = new RadioButton { Content = "Search_SelectedFolders".Translate(), GroupName = "SearchScope", IsChecked = current.Scope == SearchScopeKind.SelectedFolders };
+        panel.Children.Add(all);
+        panel.Children.Add(selected);
+        RadioButton? currentFolder = null;
+        if (current.Scope == SearchScopeKind.CurrentFolder)
+        {
+            currentFolder = new RadioButton { Content = "Search_CurrentFolder".Translate() + ": " + current.Paths[0], GroupName = "SearchScope", IsChecked = true };
+            panel.Children.Add(currentFolder);
+        }
+        var checks = new List<CheckBox>();
+        foreach (var path in _vm.RegisteredFolders)
+        {
+            var check = new CheckBox { Content = path, IsChecked = current.Scope == SearchScopeKind.SelectedFolders && current.Paths.Contains(path, StringComparer.OrdinalIgnoreCase) };
+            check.Checked += (_, __) => selected.IsChecked = true;
+            checks.Add(check);
+            panel.Children.Add(check);
+        }
+        var error = new TextBlock { Text = "Search_SelectAtLeastOne".Translate(), Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
+        panel.Children.Add(error);
+        var dialog = new ContentDialog
+        {
+            Title = "Search_ChooseScope".Translate(),
+            Content = new ScrollViewer { Content = panel, MaxHeight = 400 },
+            PrimaryButtonText = "Search_ApplyScope".Translate(),
+            CloseButtonText = "Search_Cancel".Translate(),
+        };
+        dialog.PrimaryButtonClick += (_, args) =>
+        {
+            if (selected.IsChecked == true && !checks.Any(x => x.IsChecked == true))
+            {
+                error.Visibility = Visibility.Visible;
+                args.Cancel = true;
+            }
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+        if (all.IsChecked == true)
+        {
+            _vm.StartSearch(_vm.FilterText, SearchScopeKind.AllRegisteredFolders, Array.Empty<string>());
+        }
+        else if (currentFolder?.IsChecked == true)
+        {
+            _vm.StartSearch(_vm.FilterText, SearchScopeKind.CurrentFolder, current.Paths);
+        }
+        else
+        {
+            _vm.StartSearch(_vm.FilterText, SearchScopeKind.SelectedFolders, checks.Where(x => x.IsChecked == true).Select(x => (string)x.Content));
+        }
     }
 
 
@@ -176,7 +303,10 @@ public sealed partial class SearchResultPage : Page, ITitlebarContentAware
 
     void AutoSuggestBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
-        _searchContext?.SearchQuerySubmitCommand.Execute(sender.Text);
+        if (_vm.CurrentSearch is { } search)
+        {
+            _vm.StartSearch(sender.Text, search.Scope, search.Paths);
+        }
     }
 
 

@@ -231,6 +231,15 @@ public sealed class SettingsPageViewModel : NavigationAwareViewModelBase
                         1.5,
                         0.05,
                         f => _folderListingSettings.FolderItemThumbnailQuality = (float)f),
+                    new NumberBoxSettingItemViewModel(
+                        "RarThumbnailSearchLimit".Translate(),
+                        "RarThumbnailSearchLimit_Desc".Translate(),
+                        _folderListingSettings.RarThumbnailSearchLimit,
+                        1,
+                        FolderListingSettings.MaxRarThumbnailSearchLimit,
+                        1,
+                        f => { if (!double.IsNaN(f)) _folderListingSettings.RarThumbnailSearchLimit = (int)Math.Round(f); },
+                        f => double.IsNaN(f) ? "" : Math.Round(f).ToString(CultureInfo.CurrentCulture)),
                     _cacheSizeButton,
                     new ToggleSwitchSettingItemViewModel<StorageItemSettings>(
                         "StorageItemSettings_IsDisplayFolderItemsCount".Translate(),
@@ -481,10 +490,12 @@ public sealed partial class StoredFolderViewModel
         var path = !string.IsNullOrEmpty(Path) ? Path : _sourceStorageItemsRepository.GetPathFromToken(Token);
         if (path != null)
         {
-            var result = await _messenger.WorkWithBusyWallAsync(async (ct) => await _messenger.Send(new SourceStorageItemIgnoringRequestMessage(path)), CancellationToken.None);
+            var result = await _messenger.WorkWithBusyWallAsync(async (ct) => await _messenger.Send(new SourceStorageItemIgnoringRequestMessage(path, Token)), CancellationToken.None);
         }
-
-        _sourceStorageItemsRepository.RemoveFolder(Token);
+        else
+        {
+            _sourceStorageItemsRepository.RemoveFolder(Token);
+        }
         _parentVM.RemoveItem(this);
     }
 }

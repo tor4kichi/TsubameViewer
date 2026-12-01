@@ -60,6 +60,22 @@ public sealed partial class SettingsPage : Page, ITitlebarContentAware
     readonly SettingsPageViewModel _vm;
     readonly IMessenger _messenger;
 
+    private void SettingsGroupNavigation_Click(object sender, RoutedEventArgs e)
+    {
+        var group = (SettingsGroupViewModel)((FrameworkElement)sender).DataContext;
+        var index = Array.IndexOf(_vm.SettingGroups, group);
+        var target = SettingsItemsControl.GetOrCreateElement(index);
+        SettingsNavigationDropDown.Flyout.Hide();
+        target.UpdateLayout();
+        target.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0 });
+    }
+
+    private void AppInformationNavigation_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsNavigationDropDown.Flyout.Hide();
+        AppInformationHeading.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0 });
+    }
+
     void ComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         var fe = (FrameworkElement)sender;

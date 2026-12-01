@@ -127,6 +127,9 @@ public sealed partial class AppShell : UserControl
         var appView = ApplicationView.GetForCurrentView();
         appView.VisibleBoundsChanged += AppView_VisibleBoundsChanged;
 
+        ViewerFrame.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, ViewerFrame_VisibilityChanged);
+        ThirdaryFrame.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, ViewerFrame_VisibilityChanged);
+
         Loaded += AppShell_Loaded;
 
 
@@ -240,6 +243,24 @@ public sealed partial class AppShell : UserControl
     public static readonly DependencyProperty NowShowTitlebarInFullScreenProperty =
         DependencyProperty.Register(nameof(NowShowTitlebarInFullScreen), typeof(bool), typeof(AppShell), new PropertyMetadata(false));
 
+    public bool NowShowTitlebarInFullScreenAndViewerHidden
+    {
+        get { return (bool)GetValue(NowShowTitlebarInFullScreenAndViewerHiddenProperty); }
+        set { SetValue(NowShowTitlebarInFullScreenAndViewerHiddenProperty, value); }
+    }
+
+    public static readonly DependencyProperty NowShowTitlebarInFullScreenAndViewerHiddenProperty =
+        DependencyProperty.Register(nameof(NowShowTitlebarInFullScreenAndViewerHidden), typeof(bool), typeof(AppShell), new PropertyMetadata(false));
+
+    public bool NowShowTitlebarInFullScreenAndThirdaryVisible
+    {
+        get { return (bool)GetValue(NowShowTitlebarInFullScreenAndThirdaryVisibleProperty); }
+        set { SetValue(NowShowTitlebarInFullScreenAndThirdaryVisibleProperty, value); }
+    }
+
+    public static readonly DependencyProperty NowShowTitlebarInFullScreenAndThirdaryVisibleProperty =
+        DependencyProperty.Register(nameof(NowShowTitlebarInFullScreenAndThirdaryVisible), typeof(bool), typeof(AppShell), new PropertyMetadata(false));
+
 
     void AppView_VisibleBoundsChanged(ApplicationView sender, object args)
     {
@@ -254,11 +275,23 @@ public sealed partial class AppShell : UserControl
         UpdateTitleBarDisplay(sender.IsVisible, appView.IsFullScreenMode);
     }
 
+    void ViewerFrame_VisibilityChanged(DependencyObject sender, DependencyProperty property)
+    {
+        UpdateFullscreenFrameDisplay(ApplicationView.GetForCurrentView().IsFullScreenMode);
+    }
+
 
 
     void UpdateTitleBarDisplay(bool isDisplay, bool isFullScreen)
     {
         NowShowTitlebarInFullScreen = isDisplay && isFullScreen;
+        UpdateFullscreenFrameDisplay(isFullScreen);
+    }
+
+    void UpdateFullscreenFrameDisplay(bool isFullScreen)
+    {
+        NowShowTitlebarInFullScreenAndViewerHidden = isFullScreen && ViewerFrame.Visibility == Visibility.Collapsed;
+        NowShowTitlebarInFullScreenAndThirdaryVisible = isFullScreen && ThirdaryFrame.Visibility == Visibility.Visible;
     }
 
     #region InAppNotification
@@ -648,13 +681,20 @@ public sealed partial class AppShell : UserControl
 
         // アプリメニュー表示の切替
         //MyNavigationView.IsPaneVisible = !MenuPaneHiddenPageTypes.Contains(e.SourcePageType);
+        bool isPinnedSearchMenuItemSelected = false;
         if (MyNavigationView.IsPaneVisible)
         {
             var sourcePageTypeName = e.SourcePageType.Name;
             var currentParameters = GetCurrentNavigationParameter();
 
-            static bool IsCurrentPageMatchMenuItem(MenuItemViewModel menuItemVM, string? parametersPath)
+            static bool IsCurrentPageMatchMenuItem(MenuItemViewModel menuItemVM, string? parametersPath, string? searchId)
             {
+                if (searchId is not null)
+                {
+                    return menuItemVM.Parameters?.TryGetValue("searchId", out string menuItemSearchId) == true
+                        && searchId.Equals(menuItemSearchId, StringComparison.Ordinal);
+                }
+
                 if (menuItemVM.Parameters == null && parametersPath == null)
                 {
                     return true;
@@ -674,20 +714,23 @@ public sealed partial class AppShell : UserControl
             Queue<MenuItemViewModel> queue = new((MyNavigationView.MenuItemsSource as IList<object>).Cast<MenuItemViewModel>());
             string? parameterPathEscaped = null;
             bool hasParameters = currentParameters?.TryGetValue(PageNavigationConstants.GeneralPathKey, out parameterPathEscaped) ?? false;
+            string searchId = "";
+            bool hasSearchId = currentParameters?.TryGetValue("searchId", out searchId) ?? false;
             (string? parametersPath, _) = hasParameters ? PageNavigationConstants.ParseStorageItemId(Uri.UnescapeDataString(parameterPathEscaped)) : (null, null);
             while (queue.TryDequeue(out var menuItemVM))
             {
                 if (menuItemVM.PageType == sourcePageTypeName
-                    && (!hasParameters || IsCurrentPageMatchMenuItem(menuItemVM, parametersPath))
+                    && ((!hasParameters && !hasSearchId) || IsCurrentPageMatchMenuItem(menuItemVM, parametersPath, hasSearchId ? searchId : null))
                     )
                 {
                     MyNavigationView.SelectedItem = menuItemVM;
+                    isPinnedSearchMenuItemSelected = sourcePageTypeName == nameof(SearchResultPage) && hasSearchId;
                     break;
                 }
                 
                 if (sourcePageTypeName == nameof(ImageListupPage)
                     && hasParameters 
-                    && IsCurrentPageMatchMenuItem(menuItemVM, parametersPath)
+                    && IsCurrentPageMatchMenuItem(menuItemVM, parametersPath, hasSearchId ? searchId : null)
                     )
                 {
                     MyNavigationView.SelectedItem = menuItemVM;
@@ -710,8 +753,7 @@ public sealed partial class AppShell : UserControl
         }
 
         // 選択中として表示するメニュー項目
-        if (e.SourcePageType == typeof(SearchResultPage)
-            || frame.BackStack.Any(x => x.SourcePageType == typeof(SearchResultPage)))
+        if (e.SourcePageType == typeof(SearchResultPage) && !isPinnedSearchMenuItemSelected)
         {
             MyNavigationView.SelectedItem = null;
         }
@@ -1638,6 +1680,42 @@ public sealed partial class AppShell : UserControl
                 if (!e.DataView.Contains(StandardDataFormats.StorageItems)) { return; }
 
                 var dropItems = await e.DataView.GetStorageItemsAsync();
+                var folders = dropItems.OfType<StorageFolder>().ToList();
+                if (folders.Count > 0)
+                {
+                    var dialog = new ContentDialog
+                    {
+                        Title = "DropFoldersConfirmTitle".Translate(),
+                        Content = new ScrollViewer
+                        {
+                            MaxHeight = 200,
+                            Content = new TextBlock
+                            {
+                                Text = string.Join(Environment.NewLine, folders.Select(folder => folder.Path)),
+                                TextWrapping = TextWrapping.Wrap,
+                            },
+                        },
+                        PrimaryButtonText = "DropFoldersOpenOnce".Translate(),
+                        SecondaryButtonText = "DropFoldersRegisterAndOpen".Translate(),
+                        CloseButtonText = "Cancel".Translate(),
+                        DefaultButton = ContentDialogButton.Primary,
+                    };
+                    var result = await dialog.ShowAsync();
+                    if (result == ContentDialogResult.None) { return; }
+
+                    if (result == ContentDialogResult.Secondary)
+                    {
+                        foreach (var folder in folders)
+                        {
+                            if (!_this._vm.SourceStorageItemsRepository.GetParsistantItemsFromCache()
+                                .Any(entry => entry.Path == folder.Path))
+                            {
+                                await _this._vm.SourceStorageItemsRepository.AddItemPersistantAsync(folder, SourceOriginConstants.DragAndDrop);
+                            }
+                        }
+                    }
+                }
+
                 foreach (var storageItem in dropItems)
                 {
                     token = await _this._vm.SourceStorageItemsRepository.AddFileTemporaryAsync(storageItem, SourceOriginConstants.DragAndDrop);
@@ -1645,7 +1723,12 @@ public sealed partial class AppShell : UserControl
                     openStorageItem = storageItem;
                 }
 
-                if (dropItems.Count == 1)
+                if (folders.Count > 0)
+                {
+                    openStorageItem = folders[0];
+                }
+
+                if (dropItems.Count == 1 || folders.Count > 0)
                 {
                     string pageName = "";
                     bool isListupPage = false;
@@ -1729,14 +1812,14 @@ public sealed partial class AppShell : UserControl
 
     private async void MyNavigationView_SelectionChanged(Microsoft.UI.Xaml.Controls.NavigationView sender, Microsoft.UI.Xaml.Controls.NavigationViewSelectionChangedEventArgs args)
     {
-        if (_footerItemsForLeft.Contains(args.SelectedItem))
+        if (_footerItemsForLeft.Contains(args.SelectedItem) || args.SelectedItem is MenuSubItemViewModel)
         {
             await Task.Delay(50);
             MyNavigationView.SelectedItem = _lastSelectedMenuItem;
         }
-        else
+        else if (args.SelectedItem is not null)
         {
-            _lastSelectedMenuItem = MyNavigationView.SelectedItem;
+            _lastSelectedMenuItem = args.SelectedItem;
         }
     }
 
@@ -1932,6 +2015,11 @@ public sealed partial class AppShell : UserControl
     {
         if (sender is Microsoft.UI.Xaml.Controls.NavigationViewItemBase menuItem)
         {
+            if (menuItem.DataContext is MenuSubItemViewModel)
+            {
+                return;
+            }
+
             if (menuItem.DataContext is MenuItemViewModel itemVM)
             {
                 OpenMenuItemAsync(itemVM).FireAndForgetSafe();

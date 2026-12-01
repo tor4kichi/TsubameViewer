@@ -9,6 +9,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,6 +26,8 @@ using Windows.System;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
 using ZLinq;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.Outline;
 #nullable enable
 namespace TsubameViewer.Core.Models.ImageViewer;
 
@@ -428,12 +431,14 @@ public class FolderCacheUpdateInfo
 
 public sealed class FolderStructureCacheContext : IDisposable
 {
+    private readonly StorageFileQueryResult _query;
+
     public FolderStructureCacheContext(StorageFolder folder, FolderStructureFilesRepository cacheFilesRepository)
     {
         Folder = folder;
         _repo = cacheFilesRepository;
-        var query = Folder.CreateFileQuery();
-        query.ContentsChanged += Query_ContentsChanged;
+        _query = Folder.CreateFileQuery();
+        _query.ContentsChanged += Query_ContentsChanged;
 
         if (!_updateMap.ContainsKey(Folder.Path))
         {
@@ -509,102 +514,11 @@ public sealed class FolderStructureCacheContext : IDisposable
         CancellationToken ct)
     {
         using var reelaser = await _asyncLock.LockAsync(ct);
-        _updateMap[Folder.Path].IsRequireUpdate = false;
         var query = Folder.CreateFileQueryWithOptions(FolderImageCollectionContext.CreateDefaultImageFileSearchQueryOptions(FileSortType.None));
-        int imagesCount = (int)await query.GetItemCountAsync().AsTask(ct);
-        // キャッシュされたアイテムとの差分を求めてその結果からitemsからアイテムを差し引きする
-        Dictionary<ulong, FolderStructureFileEntry> cached;
-        DispatcherQueue dispatcherQueue = DispatcherQueue.GetForCurrentThread();
-        bool isInitial = !_repo.HasFolderImages(Folder);
         var thumbnailManager = CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.GetRequiredService<ThumbnailImageManager>();
-        // filesにあるアイテムがcachedに無い → 増分        
-        if (isInitial)
-        {
-            cached = [];
-#if DEBUG
-            PerfomanceStopWatch sw = PerfomanceStopWatch.StartNew("HandleDiffImages initial");
-#endif
-            // Note: 初回起動時のみTask.Runで実行するとILiteDatabaseのlockが継続してtimeoutして失敗する
-            uint oneTimeLoadCount = 100;
-            uint currentCount = 0;
-            Task<IReadOnlyList<StorageFile>> loadTask = query.GetFilesAsync(currentCount, oneTimeLoadCount).AsTask(ct);
-            currentCount += oneTimeLoadCount;
-            int index = 0;
-            T[] itemVMList = new T[oneTimeLoadCount];
-            await Task.Delay(100);
-            while (true)
-            {
-                var lastLoadTask = loadTask;
-                loadTask = Task.Run(async () => await query.GetFilesAsync(currentCount, oneTimeLoadCount).AsTask(ct), ct);
-                var loaded = await (lastLoadTask ?? Task.FromResult<IReadOnlyList<StorageFile>>([]));
-                if (loaded.Count == 0) { break; }
-
-                for (int i = 0; i < loaded.Count; i++)
-                {
-                    var file = loaded[i];
-                    itemVMList[i] = cacheImageViewModelFactory(_repo.AddOrUpdateItem(file));
-                    _ = file.Properties.GetImagePropertiesAsync().AsTask(ct)
-                        .ContinueWith(static async (task, s) =>
-                        {
-                            if (s is (ThumbnailImageManager imageMan, StorageFile file))
-                            {
-                                var props = await task;
-                                imageMan.SetThumbnailSize(file.Path, props.Width, props.Height);
-                            }
-                        }, (thumbnailManager, file));
-                }
-
-                currentCount += (uint)loaded.Count;
-                items.AddRange(itemVMList.Take(loaded.Count));
-                await Task.Delay(25);
-#if DEBUG
-                sw.ElapsedWrite(currentCount.ToString());
-#endif
-            }
-
-#if DEBUG
-            sw.ElapsedWrite("GetItmes");
-#endif
-
-#if DEBUG
-            sw.ElapsedWrite("Complete");
-#endif
-        }
-        else
-        {
-
-            cached = _repo.FindFolderImages(Folder.Path).ToDictionary(x => HashHelper.CalculateFNV1a64(x.Name));
-            await foreach (var file in query.ToAsyncEnumerable(ct).WithCancellation(ct))
-            {
-                if (!cached.Remove(HashHelper.CalculateFNV1a64(file.Name), out var entry))
-                {
-                    _ = thumbnailManager.PrepareThumbnailSizeAsync(file, ct);
-                    entry = _repo.AddOrUpdateItem(file);
-                    var itemVM = cacheImageViewModelFactory(entry);
-                    items.Add(itemVM); 
-                }
-
-                // ImageListupからImageViewerを開く際はキャンセルが効かないため
-                // Task.Delay(1)をここに書くべからず
-            }
-
-            // UIスレッドに戻す
-            //await Observable.NextFrame().ObserveOnCurrentSynchronizationContext().WaitAsync().ConfigureAwait(false);
-
-            if (cached.Count == 0) { return; }
-            if (ct.IsCancellationRequested) { return; }
-            // cachedにあってfilesに無い → 減分
-            foreach (var (i, item) in items.AsValueEnumerable().Index().Reverse())
-            {
-                if (cached.TryGetValue(HashHelper.CalculateFNV1a64(itemToPathConv(item)), out var entry))
-                {
-                    items.RemoveAt(i);
-                    _repo.FileRemoved(entry);
-                }
-            }
-        }
-
-        _updateMap[Folder.Path].CachedImagesCount = imagesCount;
+        await HandleDiffAsync(items, cacheImageViewModelFactory, itemToPathConv,
+            query.ToAsyncEnumerable(ct), isImage: true,
+            item => _ = PrepareImageSizeAsync((StorageFile)item, thumbnailManager, ct), ct);
     }
 
     public async Task HandleDiffNotImages<T>(RangeObservableCollection<T> items,
@@ -614,74 +528,107 @@ public sealed class FolderStructureCacheContext : IDisposable
         CancellationToken ct)
     {
         using var reelaser = await _asyncLock.LockAsync(ct);
-        _updateMap[Folder.Path].IsRequireUpdate = false;
         var query = Folder.CreateItemQueryWithOptions(FolderImageCollectionContext.CreateDefaultFolderOrArchiveFilesSearchQueryOptions(FileSortType.None));
-        int imagesCount = (int)await query.GetItemCountAsync().AsTask(ct);
-        // キャッシュされたアイテムとの差分を求めてその結果からitemsからアイテムを差し引きする
-        Dictionary<ulong, FolderStructureFileEntry> cached;
-        bool isInitial = !_repo.HasFolderNotImages(Folder);
-        // filesにあるアイテムがcachedに無い → 増分        
-        DispatcherQueue dispatcherQueue = DispatcherQueue.GetForCurrentThread();
-        if (isInitial)
-        {
-            cached = [];
-#if DEBUG
-            PerfomanceStopWatch sw = PerfomanceStopWatch.StartNew("HandleDiffNotImages initial");
-#endif
-            uint oneTimeLoadCount = 100;
-            uint currentCount = 0;
-            Task<IReadOnlyList<IStorageItem>>? loadTask = query.GetItemsAsync(currentCount, oneTimeLoadCount).AsTask(ct);
-            T[] tempItems = new T[oneTimeLoadCount];
-            currentCount += oneTimeLoadCount;
-            while (true)
-            {
-                var lastLoadTask = loadTask;
-                loadTask = query.GetItemsAsync(currentCount, oneTimeLoadCount).AsTask(ct);
-                var loaded = await (lastLoadTask ?? Task.FromResult<IReadOnlyList<IStorageItem>>([]));
-                if (loaded.Count == 0) { break; }
+        await HandleDiffAsync(items, cacheImageViewModelFactory, itemToPathConv,
+            query.ToAsyncEnumerable(ct), isImage: false, onAdded: null, ct);
+    }
 
-                for (int i = 0; i < loaded.Count; i++)
+    internal async Task HandleDiffAsync<T>(RangeObservableCollection<T> items,
+        Func<FolderStructureFileEntry, T> factory, Func<T, string> itemToName,
+        IAsyncEnumerable<IStorageItem> files, bool isImage, Action<IStorageItem>? onAdded, CancellationToken ct)
+    {
+        var cacheInfo = _updateMap[Folder.Path];
+        cacheInfo.IsRequireUpdate = false;
+        bool completed = false;
+        try
+        {
+            var cached = (isImage ? _repo.FindFolderImages(Folder.Path) : _repo.FindFolderNotImages(Folder.Path))
+                .ToDictionary(entry => entry.Name, StringComparer.OrdinalIgnoreCase);
+            var displayed = new HashSet<string>(items.Select(itemToName), StringComparer.Ordinal);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            bool initial = cached.Count == 0 && items.Count == 0;
+            var pending = new List<T>(100);
+
+            await foreach (var file in files.WithCancellation(ct))
+            {
+                ct.ThrowIfCancellationRequested();
+                seen.Add(file.Name);
+                if (cached.Remove(file.Name, out var entry))
                 {
-                    var file = loaded[i];
-                    tempItems[i] = cacheImageViewModelFactory(_repo.AddOrUpdateItem(file));
+                    if (!StringComparer.Ordinal.Equals(entry.Name, file.Name))
+                    {
+                        if (!isImage) { _repo.FolderRemoved(entry.Path); }
+                        _repo.FileRemoved(entry);
+                        entry = _repo.AddOrUpdateItem(file);
+                        onAdded?.Invoke(file);
+                    }
                 }
-                items.AddRange(tempItems.Take(loaded.Count));
-
-                if (loaded.Count < oneTimeLoadCount) { break; }
-                await Task.Delay(16, ct);
-                currentCount += (uint)loaded.Count;
-#if DEBUG
-                sw.ElapsedWrite(currentCount.ToString());
-#endif
-            }
-#if DEBUG
-            sw.ElapsedWrite("Complete");
-#endif        
-        }
-        else
-        {
-            cached = _repo.FindFolderNotImages(Folder.Path).ToDictionary(x => HashHelper.CalculateFNV1a64(x.Name));
-            await foreach (var file in query.ToAsyncEnumerable(ct).WithCancellation(ct))
-            {
-                var hash = HashHelper.CalculateFNV1a64(file.Name);
-                if (!cached.Remove(hash, out var entry))
+                else
                 {
-                    ct.ThrowIfCancellationRequested();
                     entry = _repo.AddOrUpdateItem(file);
-                    var itemVM = cacheImageViewModelFactory(entry);
-                    items.Add(itemVM);
+                    onAdded?.Invoke(file);
+                }
+
+                if (displayed.Add(file.Name))
+                {
+                    var item = factory(entry);
+                    if (initial)
+                    {
+                        pending.Add(item);
+                        if (pending.Count == 100)
+                        {
+                            items.AddRange(pending);
+                            pending.Clear();
+                        }
+                    }
+                    else
+                    {
+                        items.Add(item);
+                    }
                 }
             }
 
-            if (ct.IsCancellationRequested) { return; }
-            // cachedにあってfilesに無い → 減分
-            foreach (var (hash, entry) in cached)
+            ct.ThrowIfCancellationRequested();
+            if (pending.Count > 0) { items.AddRange(pending); }
+            for (int i = items.Count - 1; i >= 0; i--)
             {
-                _repo.FolderRemoved(entry.Path);
+                ct.ThrowIfCancellationRequested();
+                if (!seen.Contains(itemToName(items[i]))) { items.RemoveAt(i); }
+            }
+
+            foreach (var entry in cached.Values)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!isImage) { _repo.FolderRemoved(entry.Path); }
+                _repo.FileRemoved(entry);
+            }
+
+            if (isImage) { cacheInfo.CachedImagesCount = seen.Count; }
+            else { cacheInfo.CachedNotImagesCount = seen.Count; }
+            completed = true;
+        }
+        finally
+        {
+            if (!completed)
+            {
+                cacheInfo.IsRequireUpdate = true;
+                if (isImage) { cacheInfo.CachedImagesCount = null; }
+                else { cacheInfo.CachedNotImagesCount = null; }
             }
         }
+    }
 
-        _updateMap[Folder.Path].CachedNotImagesCount = imagesCount;
+    private static async Task PrepareImageSizeAsync(StorageFile file, ThumbnailImageManager thumbnailManager, CancellationToken ct)
+    {
+        try
+        {
+            await thumbnailManager.PrepareThumbnailSizeAsync(file, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Failed to prepare image size for {file.Path}: {ex}");
+        }
     }
 
     public void DecrementImagesCountOnRemovedOuter()
@@ -835,6 +782,7 @@ public sealed class FolderStructureCacheContext : IDisposable
 
     public void Dispose()
     {
+        _query.ContentsChanged -= Query_ContentsChanged;
         _repo.Dispose();
     }
 
@@ -1075,22 +1023,39 @@ public sealed class ArchiveImageCollectionContext : IImageCollectionContext, IDi
 {
     public ArchiveImageCollection ArchiveImageCollection { get; }
     public ArchiveDirectoryToken ArchiveDirectoryToken { get; }
+    private readonly bool _skipSingleLeafDirectory;
 
     public string Name => ArchiveImageCollection.Name;
 
     public StorageFile File => ArchiveImageCollection.File;
 
-    public ArchiveImageCollectionContext(ArchiveImageCollection archiveImageCollection, ArchiveDirectoryToken archiveDirectoryToken)
+    public ArchiveImageCollectionContext(ArchiveImageCollection archiveImageCollection, ArchiveDirectoryToken archiveDirectoryToken, bool skipSingleLeafDirectory = false)
     {
         ArchiveImageCollection = archiveImageCollection;
         ArchiveDirectoryToken = archiveDirectoryToken;
+        _skipSingleLeafDirectory = skipSingleLeafDirectory;
+    }
+
+    private ArchiveDirectoryToken GetVisibleDirectory()
+    {
+        return _skipSingleLeafDirectory && ArchiveDirectoryToken.IsRoot
+            ? ArchiveImageCollection.GetSingleLeafDirectoryContainingAllFiles() ?? ArchiveDirectoryToken
+            : ArchiveDirectoryToken;
+    }
+
+    private ArchiveDirectoryToken GetVisibleFolderDirectory()
+    {
+        var directory = GetVisibleDirectory();
+        return _skipSingleLeafDirectory && directory.IsRoot
+            ? ArchiveImageCollection.GetFolderListingRoot()
+            : directory;
     }
 
     public IAsyncEnumerable<IImageSource> GetFolderOrArchiveFilesAsync(CancellationToken ct)
     {
         // アーカイブファイルは内部にフォルダ構造を持っている可能性がある
         // アーカイブ内のアーカイブは対応しない
-        return ArchiveImageCollection.GetSubDirectories(ArchiveDirectoryToken)
+        return ArchiveImageCollection.GetSubDirectories(GetVisibleFolderDirectory())
             .Select(x => (IImageSource)new ArchiveDirectoryImageSource(ArchiveImageCollection, x))
             .ToAsyncEnumerable()
             ;
@@ -1110,17 +1075,17 @@ public sealed class ArchiveImageCollectionContext : IImageCollectionContext, IDi
 
     public IAsyncEnumerable<IImageSource> GetImageFilesAsync(CancellationToken ct)
     {
-        return ArchiveImageCollection.GetImagesFromDirectory(ArchiveDirectoryToken).ToAsyncEnumerable();
+        return ArchiveImageCollection.GetImagesFromDirectory(GetVisibleDirectory()).ToAsyncEnumerable();
     }
 
     public ValueTask<bool> IsExistFolderOrArchiveFileAsync(CancellationToken ct)
     {
-        return new(ArchiveImageCollection.GetSubDirectories(ArchiveDirectoryToken).Any());
+        return new(ArchiveImageCollection.GetSubDirectories(GetVisibleFolderDirectory()).Any());
     }
 
     public ValueTask<bool> IsExistImageFileAsync(CancellationToken ct)
     {
-        return new (ArchiveImageCollection.IsExistImageFromDirectory(ArchiveDirectoryToken));
+        return new (ArchiveImageCollection.IsExistImageFromDirectory(GetVisibleDirectory()));
     }
 
     public ValueTask<int> GetImageFileCountAsync(CancellationToken ct)
@@ -1189,9 +1154,33 @@ public sealed class PdfImageCollectionContext : IImageCollectionContext
         return AsyncEnumerable.Empty<IImageSource>();
     }
 
-    public IAsyncEnumerable<IImageSource> GetLeafFoldersAsync(CancellationToken ct)
+    public async IAsyncEnumerable<IImageSource> GetLeafFoldersAsync([EnumeratorCancellation] CancellationToken ct)
     {
-        return AsyncEnumerable.Empty<IImageSource>();
+        using var stream = await _pdfImageCollection.File.OpenStreamForReadAsync();
+        var roots = await Task.Run<IReadOnlyList<BookmarkNode>>(() =>
+        {
+            using var document = PdfDocument.Open(stream);
+            return document.TryGetBookmarks(out var bookmarks, allowContainerNode: true)
+                ? bookmarks.Roots : Array.Empty<BookmarkNode>();
+        }, ct);
+
+        var pageCount = await _pdfImageCollection.GetImageCountAsync(ct);
+        var pending = new Stack<(BookmarkNode Node, string Prefix)>();
+        foreach (var root in roots.Reverse()) { pending.Push((root, string.Empty)); }
+        while (pending.Count > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            var (node, prefix) = pending.Pop();
+            var title = string.IsNullOrEmpty(prefix) ? node.Title : prefix + " / " + node.Title;
+            foreach (var child in node.Children.Reverse()) { pending.Push((child, title)); }
+            if (node is DocumentBookmarkNode bookmark
+                && bookmark is not ExternalBookmarkNode and not EmbeddedBookmarkNode
+                && bookmark.PageNumber > 0 && bookmark.PageNumber <= pageCount)
+            {
+                var image = await _pdfImageCollection.GetImageAtAsync(bookmark.PageNumber - 1, FileSortType.None, ct);
+                yield return new PdfBookmarkImageSource(title, (PdfPageImageSource)image);
+            }
+        }
     }
 
     public IAsyncEnumerable<IImageSource> GetAllImageFilesAsync(CancellationToken ct)

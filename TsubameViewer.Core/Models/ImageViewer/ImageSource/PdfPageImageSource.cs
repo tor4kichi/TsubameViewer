@@ -115,3 +115,26 @@ public sealed class PdfPageImageSource : IImageSource
         return Path;
     }
 }
+
+public sealed class PdfBookmarkImageSource : IImageSource
+{
+    private readonly PdfPageImageSource _page;
+
+    public PdfBookmarkImageSource(string name, PdfPageImageSource page)
+    {
+        Name = name;
+        _page = page;
+    }
+
+    public string Name { get; }
+    public int PageIndex => _page.PageIndex;
+    public IStorageItem StorageItem => _page.StorageItem;
+    public string Path => _page.Path;
+    public DateTime DateCreated => _page.DateCreated;
+    public SizeF? PreCulcuratedSize => _page.PreCulcuratedSize;
+    public ValueTask<SizeF?> TryGetSizedImageStreamAsync(int requestedSize, Stream imageStream, CancellationToken ct = default)
+        => _page.TryGetSizedImageStreamAsync(requestedSize, imageStream, ct);
+    public ValueTask<Stream> GetImageStreamAsync(CancellationToken ct = default) => _page.GetImageStreamAsync(ct);
+    public ValueTask<IRandomAccessStream> GetImageRandomAccessStreamAsync(CancellationToken ct) => _page.GetImageRandomAccessStreamAsync(ct);
+    public bool Equals(IImageSource other) => other is PdfBookmarkImageSource bookmark && Name == bookmark.Name && Path == bookmark.Path;
+}

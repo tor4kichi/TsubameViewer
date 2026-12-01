@@ -24,6 +24,16 @@
 
       </StackPanel>
     </DataTemplate>
+
+    <DataTemplate x:Key="SettingsNavigationItemTemplate"
+                  x:DataType="vm:SettingsGroupViewModel">
+      <Button Click="SettingsGroupNavigation_Click"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Left"
+              Margin="0 0 0 4">
+        <TextBlock Text="{x:Bind Label}" TextWrapping="Wrap" />
+      </Button>
+    </DataTemplate>
     
     <x:Double x:Key="SettingItemWidth">400</x:Double>
     <x:Double x:Key="GroupSpacing">48</x:Double>
@@ -264,17 +274,54 @@
 
   </Page.Resources>
 
-  <Grid Background="{ThemeResource SystemControlAcrylicElementBrush}"
-        HorizontalAlignment="Center"
+  <Grid x:Name="SettingsRoot"
+        Background="{ThemeResource SystemControlAcrylicElementBrush}"
+        ctwu:FrameworkElementExtensions.EnableActualSizeBinding="True"
+        HorizontalAlignment="Stretch"
+        MaxWidth="960"
         Padding="0 16 0 0"
         Margin="0 16 0 16"
         IsHitTestVisible="True"
         CornerRadius="6"
         BorderBrush="{ThemeResource SystemBaseMediumLowColor}"
         BorderThickness="1">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup>
+        <VisualState x:Name="WideNavigation">
+          <VisualState.StateTriggers>
+            <ctwu:CompareStateTrigger Value="{x:Bind SettingsRoot.(ctwu:FrameworkElementExtensions.ActualWidth), Mode=OneWay}"
+                                      Comparison="GreaterThanOrEqual">
+              <ctwu:CompareStateTrigger.To>
+                <x:Double>850</x:Double>
+              </ctwu:CompareStateTrigger.To>
+            </ctwu:CompareStateTrigger>
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="SettingsNavigationPanel.Visibility" Value="Visible" />
+            <Setter Target="SettingsNavigationDropDown.Visibility" Value="Collapsed" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+      <VisualStateGroup>
+        <VisualState x:Name="WideContentPadding">
+          <VisualState.StateTriggers>
+            <ctwu:CompareStateTrigger Value="{x:Bind SettingsRoot.(ctwu:FrameworkElementExtensions.ActualWidth), Mode=OneWay}"
+                                      Comparison="GreaterThanOrEqual">
+              <ctwu:CompareStateTrigger.To>
+                <x:Double>610</x:Double>
+              </ctwu:CompareStateTrigger.To>
+            </ctwu:CompareStateTrigger>
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="ScrollViewerRootPanel.Padding" Value="48 0 48 64" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
     <uwpControls:DockPanel>
 
-      <Grid MaxWidth="600"
+      <Grid MaxWidth="928"
+            Margin="16 0"
             uwpControls:DockPanel.Dock="Top"
                        >
         <Border Height="1"
@@ -308,82 +355,135 @@
           </Button>
         </StackPanel>
       </Grid>
-      
-      <ScrollViewer>
-        <StackPanel x:Name="ScrollViewerRootPanel" Padding="48 0 48 64">
-          
-          <winui:ItemsRepeater ItemsSource="{x:Bind _vm.SettingGroups, Mode=OneWay}"
-                        ItemTemplate="{StaticResource SettingsGroupTemplate}"
-                        Margin="0 16"
-                        HorizontalAlignment="Stretch"
-                        MaxWidth="600"
-                        x:Name="SettingsItemsControl"
-                      >
-            <winui:ItemsRepeater.Layout>
-              <winui:StackLayout Spacing="16" />
-            </winui:ItemsRepeater.Layout>
-          </winui:ItemsRepeater>
 
-          <TextBlock Text="{i18Ext:Localize Key=AppInformation}"
-                     Style="{StaticResource SubtitleTextBlockStyle}" />
-          <uwpControls:SettingsCard MaxWidth="600"
-                                    Header="{i18Ext:Localize Key=AppVersion}">
-            
-            <uwpControls:SettingsCard.Description>
-              <TextBlock IsTextSelectionEnabled="True"
-                         x:Name="ApplicationInfomationText"
-                         TextWrapping="Wrap"
-                         >
-              </TextBlock>
-            </uwpControls:SettingsCard.Description>
-            <Button ToolTipService.ToolTip="{i18Ext:Localize Key=CopyAppInfoToClipboard}"
-                    Command="{x:Bind AppInformationCopyToClipboardCommand}"
-                    uwpControls:DockPanel.Dock="Right"
-                    MinWidth="60">
-              <SymbolIcon Symbol="Copy" />
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <winui:DropDownButton x:Name="SettingsNavigationDropDown"
+                              Grid.ColumnSpan="2"
+                              Content="{i18Ext:Localize Key=SettingsJumpToSection}"
+                              HorizontalAlignment="Left"
+                              Margin="16 8">
+          <winui:DropDownButton.Flyout>
+            <Flyout>
+              <ScrollViewer MaxHeight="400"
+                            MaxWidth="300">
+                <StackPanel>
+                  <ItemsControl ItemsSource="{x:Bind _vm.SettingGroups, Mode=OneWay}"
+                                ItemTemplate="{StaticResource SettingsNavigationItemTemplate}" />
+                  <Button Click="AppInformationNavigation_Click"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Left">
+                    <TextBlock Text="{i18Ext:Localize Key=AppInformation}"
+                               TextWrapping="Wrap" />
+                  </Button>
+                </StackPanel>
+              </ScrollViewer>
+            </Flyout>
+          </winui:DropDownButton.Flyout>
+        </winui:DropDownButton>
+
+        <ScrollViewer x:Name="SettingsNavigationPanel"
+                      Grid.Row="1"
+                      Width="220"
+                      Margin="16 16 0 16"
+                      Visibility="Collapsed">
+          <StackPanel>
+            <ItemsControl ItemsSource="{x:Bind _vm.SettingGroups, Mode=OneWay}"
+                          ItemTemplate="{StaticResource SettingsNavigationItemTemplate}" />
+            <Button Click="AppInformationNavigation_Click"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left">
+              <TextBlock Text="{i18Ext:Localize Key=AppInformation}"
+                         TextWrapping="Wrap" />
             </Button>
+          </StackPanel>
+        </ScrollViewer>
 
-          </uwpControls:SettingsCard>
-          
-          <uwpControls:SettingsCard>
-            <HyperlinkButton Content="{i18Ext:Localize Key=OpenAppStorePage}"
-                             NavigateUri="https://apps.microsoft.com/detail/9ndxxqrg4pl8"
-                             HorizontalAlignment="Right" />
-          </uwpControls:SettingsCard>
+        <ScrollViewer Grid.Row="1"
+                      Grid.Column="1">
+          <StackPanel x:Name="ScrollViewerRootPanel"
+                      Padding="16 0 16 64"
+                      MaxWidth="696">
 
-          <uwpControls:SettingsCard>
-            <HyperlinkButton Content="{i18Ext:Localize Key=OpenAppUpdateHistory}"
-                             NavigateUri="https://tor4kichi.github.io/tsubame_viewer/updates"
-                             HorizontalAlignment="Right" />
-          </uwpControls:SettingsCard>
-          <uwpControls:SettingsCard>
-            <HyperlinkButton Content="{i18Ext:Localize Key=PrivacyPolicy}"
-                             NavigateUri="https://tor4kichi.github.io/tsubame_viewer/privacy-policy"
-                             HorizontalAlignment="Right" />
-          </uwpControls:SettingsCard>
-          <uwpControls:SettingsCard>
-            <HyperlinkButton Content="{i18Ext:Localize Key=ThirdPartyLibraryNotice}"
-                             NavigateUri="https://tor4kichi.github.io/tsubame_viewer/Third-Party-Library-Notice"
-                             HorizontalAlignment="Right" />
-          </uwpControls:SettingsCard>
+            <winui:ItemsRepeater ItemsSource="{x:Bind _vm.SettingGroups, Mode=OneWay}"
+                                 ItemTemplate="{StaticResource SettingsGroupTemplate}"
+                                 Margin="0 16"
+                                 HorizontalAlignment="Stretch"
+                                 MaxWidth="600"
+                                 x:Name="SettingsItemsControl">
+              <winui:ItemsRepeater.Layout>
+                <winui:StackLayout Spacing="16" />
+              </winui:ItemsRepeater.Layout>
+            </winui:ItemsRepeater>
 
-          <uwpControls:SettingsCard>
-            <HyperlinkButton Content="{i18Ext:Localize Key=SendFeedbackWithStoreReview}"
-                             Command="{x:Bind OpenStoreRatingPageCommand}" />
-          </uwpControls:SettingsCard>
-          <uwpControls:SettingsCard>
-            <HyperlinkButton Content="{i18Ext:Localize Key=SendFeedbackForMsForm}"
-                             Command="{x:Bind OpenMsFormFeedbackPageCommand}" />
-          </uwpControls:SettingsCard>
-          <uwpControls:SettingsCard>
-            <HyperlinkButton Content="{i18Ext:Localize Key=AskQuestionWithMashmarrow}"
-                             NavigateUri="https://marshmallow-qa.com/tor4kichi"
-                             HorizontalAlignment="Right" />
+            <TextBlock x:Name="AppInformationHeading"
+                       Text="{i18Ext:Localize Key=AppInformation}"
+                       Style="{StaticResource SubtitleTextBlockStyle}" />
+            <uwpControls:SettingsCard MaxWidth="600"
+                                      Header="{i18Ext:Localize Key=AppVersion}">
 
-          </uwpControls:SettingsCard>
+              <uwpControls:SettingsCard.Description>
+                <TextBlock IsTextSelectionEnabled="True"
+                           x:Name="ApplicationInfomationText"
+                           TextWrapping="Wrap">
+                </TextBlock>
+              </uwpControls:SettingsCard.Description>
+              <Button ToolTipService.ToolTip="{i18Ext:Localize Key=CopyAppInfoToClipboard}"
+                      Command="{x:Bind AppInformationCopyToClipboardCommand}"
+                      uwpControls:DockPanel.Dock="Right"
+                      MinWidth="60">
+                <SymbolIcon Symbol="Copy" />
+              </Button>
 
-          <!-- AdvancedSetting -->
-          <!--<uwpControls:Expander Margin="32 64 32 32" Visibility="Collapsed">
+            </uwpControls:SettingsCard>
+
+            <uwpControls:SettingsCard>
+              <HyperlinkButton Content="{i18Ext:Localize Key=OpenAppStorePage}"
+                               NavigateUri="https://apps.microsoft.com/detail/9ndxxqrg4pl8"
+                               HorizontalAlignment="Right" />
+            </uwpControls:SettingsCard>
+
+            <uwpControls:SettingsCard>
+              <HyperlinkButton Content="{i18Ext:Localize Key=OpenAppUpdateHistory}"
+                               NavigateUri="https://tor4kichi.github.io/tsubame_viewer/updates"
+                               HorizontalAlignment="Right" />
+            </uwpControls:SettingsCard>
+            <uwpControls:SettingsCard>
+              <HyperlinkButton Content="{i18Ext:Localize Key=PrivacyPolicy}"
+                               NavigateUri="https://tor4kichi.github.io/tsubame_viewer/privacy-policy"
+                               HorizontalAlignment="Right" />
+            </uwpControls:SettingsCard>
+            <uwpControls:SettingsCard>
+              <HyperlinkButton Content="{i18Ext:Localize Key=ThirdPartyLibraryNotice}"
+                               NavigateUri="https://tor4kichi.github.io/tsubame_viewer/Third-Party-Library-Notice"
+                               HorizontalAlignment="Right" />
+            </uwpControls:SettingsCard>
+
+            <uwpControls:SettingsCard>
+              <HyperlinkButton Content="{i18Ext:Localize Key=SendFeedbackWithStoreReview}"
+                               Command="{x:Bind OpenStoreRatingPageCommand}" />
+            </uwpControls:SettingsCard>
+            <uwpControls:SettingsCard>
+              <HyperlinkButton Content="{i18Ext:Localize Key=SendFeedbackForMsForm}"
+                               Command="{x:Bind OpenMsFormFeedbackPageCommand}" />
+            </uwpControls:SettingsCard>
+            <uwpControls:SettingsCard>
+              <HyperlinkButton Content="{i18Ext:Localize Key=AskQuestionWithMashmarrow}"
+                               NavigateUri="https://marshmallow-qa.com/tor4kichi"
+                               HorizontalAlignment="Right" />
+
+            </uwpControls:SettingsCard>
+
+            <!-- AdvancedSetting -->
+            <!--<uwpControls:Expander Margin="32 64 32 32" Visibility="Collapsed">
             <uwpControls:Expander.Header>
               <TextBlock Text="{Binding Source=AdvancedSettings, Converter={StaticResource LocalizeConverter}}"
                      Style="{StaticResource SubtitleTextBlockStyle}"
@@ -402,40 +502,10 @@
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
             </ItemsControl>
-          </uwpControls:Expander>-->          
-        </StackPanel>
-        
-        
-      </ScrollViewer>
+          </uwpControls:Expander>-->
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
     </uwpControls:DockPanel>
-
-    <VisualStateManager.VisualStateGroups>
-      <!-- 画面サイズによる表示切り替え -->
-      <VisualStateGroup>
-        <VisualState>
-          <VisualState.StateTriggers>
-            <AdaptiveTrigger MinWindowWidth="1220" />
-          </VisualState.StateTriggers>
-          <VisualState.Setters>
-          </VisualState.Setters>
-        </VisualState>
-        <VisualState>
-          <VisualState.StateTriggers>
-            <AdaptiveTrigger MinWindowWidth="610" />
-          </VisualState.StateTriggers>
-          <VisualState.Setters>
-          </VisualState.Setters>
-        </VisualState>
-        <VisualState>
-          <VisualState.StateTriggers>
-            <AdaptiveTrigger MinWindowWidth="0" />
-          </VisualState.StateTriggers>
-          <VisualState.Setters>
-            <Setter Target="ScrollViewerRootPanel.Padding"
-                    Value="16 0 16 64" />
-          </VisualState.Setters>
-        </VisualState>
-      </VisualStateGroup>
-    </VisualStateManager.VisualStateGroups>
   </Grid>
 </Page>

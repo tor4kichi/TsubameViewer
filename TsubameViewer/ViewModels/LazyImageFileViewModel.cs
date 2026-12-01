@@ -129,7 +129,9 @@ public sealed partial class LazyImageFileViewModel : ObservableObject, IStorageI
         {
             if (Item == null)
             {
-                Item = await _imageCollectionContext.GetImageFileAtAsync(Index, _fileSortType, ct);
+                var item = await _imageCollectionContext.GetImageFileAtAsync(Index, _fileSortType, ct);
+                ct.ThrowIfCancellationRequested();
+                Item = item;
                 Name = Item.Name;
                 Path = Item.Path;
                 DateCreated = Item.DateCreated;
@@ -160,7 +162,8 @@ public sealed partial class LazyImageFileViewModel : ObservableObject, IStorageI
         _manualCts?.Cancel();
         _manualCts?.Dispose();
         _manualCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        ct = _manualCts.Token;
+        var manualCts = _manualCts;
+        ct = manualCts.Token;
 
         // ItemsRepeaterの読み込み順序が対応するためキャンセルが必要
         // ItemsRepeaterは表示しない先の方まで一度サイズを確認するために読み込みを掛けようとする
@@ -173,6 +176,7 @@ public sealed partial class LazyImageFileViewModel : ObservableObject, IStorageI
             if (_disposed) { return; }
             _status = LoadingStatus.PendingLoad;
             await EnsureStorageItemAsync(ct);
+            ct.ThrowIfCancellationRequested();
             Guard.IsNotNull(Item);
 
             _status = LoadingStatus.NowLoading;            
@@ -185,16 +189,19 @@ public sealed partial class LazyImageFileViewModel : ObservableObject, IStorageI
 
                 using (var stream = await _thumbnailImageService.EnsureGetImageStreamAsync(Item, imageQuality: 0.5f, ct: ct))
                 {
+                    ct.ThrowIfCancellationRequested();
                     if (stream is null || stream.Size == 0) { return; }
                     if (_status is not LoadingStatus.NowLoading) { return; }
 
                     ImageAspectRatioWH = (await _thumbnailImageService.GetEnsureThumbnailSizeAsync(Item, ct)).RatioWH;
+                    ct.ThrowIfCancellationRequested();
                     stream.Seek(0);
                     using (await _imageLoadingLock.LockAsync(ct))
                     {
                         if (_status is not LoadingStatus.NowLoading) { return; }
-                        var image = Image ?? new BitmapImage() { AutoPlay = false };
+                        var image = new BitmapImage() { AutoPlay = false };
                         await image.SetSourceAsync(stream).AsTask(ct);
+                        ct.ThrowIfCancellationRequested();
                         Image = image;
                     }
                 }
@@ -204,7 +211,10 @@ public sealed partial class LazyImageFileViewModel : ObservableObject, IStorageI
         }
         catch (OperationCanceledException)
         {
-            Status = LoadingStatus.NowLoading;
+            if (ReferenceEquals(_manualCts, manualCts))
+            {
+                Status = LoadingStatus.PendingLoad;
+            }
         }
         catch (NotSupportedImageFormatException ex)
         {
@@ -376,7 +386,8 @@ public sealed partial class LazyCacheImageFileViewModel : ObservableObject, ISto
         _manualCts?.Cancel();
         _manualCts?.Dispose();
         _manualCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        ct = _manualCts.Token;
+        var manualCts = _manualCts;
+        ct = manualCts.Token;
 
         // ItemsRepeaterの読み込み順序が対応するためキャンセルが必要
         // ItemsRepeaterは表示しない先の方まで一度サイズを確認するために読み込みを掛けようとする
@@ -389,6 +400,7 @@ public sealed partial class LazyCacheImageFileViewModel : ObservableObject, ISto
             if (_disposed) { return; }
             _status = LoadingStatus.PendingLoad;
             await EnsureStorageItemAsync(ct);
+            ct.ThrowIfCancellationRequested();
             Guard.IsNotNull(Item);
             _status = LoadingStatus.NowLoading;
             
@@ -401,20 +413,21 @@ public sealed partial class LazyCacheImageFileViewModel : ObservableObject, ISto
 
                 using (var stream = await _thumbnailImageService.EnsureGetImageStreamAsync(Item, null, imageQuality: 0.5f, ct: ct))
                 {
+                    ct.ThrowIfCancellationRequested();
                     if (stream is null || stream.Size == 0) { return; }
                     if (_status is not LoadingStatus.NowLoading) { return; }
 
                     stream.Seek(0);
 
                     ImageAspectRatioWH ??= (await _thumbnailImageService.GetEnsureThumbnailSizeAsync(Item, ct)).RatioWH;
-                    var image = Image ?? new BitmapImage() { AutoPlay = false };
-                    Image = image;
-                    // BitmapImageを使い回すため、並列処理のワーストケースでは同一BtmapImageに対して同時操作が発生しうる
-                    using (var ras = stream)
-                    //using (await _imageLoadingLock.LockAsync(ct))
+                    ct.ThrowIfCancellationRequested();
+                    var image = new BitmapImage() { AutoPlay = false };
+                    using (await _imageLoadingLock.LockAsync(ct))
                     {
                         if (_status is not LoadingStatus.NowLoading) { return; }
-                        await image.SetSourceAsync(ras).AsTask(ct);
+                        await image.SetSourceAsync(stream).AsTask(ct);
+                        ct.ThrowIfCancellationRequested();
+                        Image = image;
                     }
                 }
 
@@ -423,8 +436,11 @@ public sealed partial class LazyCacheImageFileViewModel : ObservableObject, ISto
         }
         catch (OperationCanceledException)
         {
-            Status = LoadingStatus.PendingLoad;
-            Image = null;
+            if (ReferenceEquals(_manualCts, manualCts))
+            {
+                Status = LoadingStatus.PendingLoad;
+                Image = null;
+            }
         }
         catch (NotSupportedImageFormatException ex)
         {
@@ -469,6 +485,7 @@ public sealed partial class LazyCacheImageFileViewModel : ObservableObject, ISto
                 _messenger.Send(new StorageItemNotFoundMessage(Path ?? ""));
                 throw;
             }
+            ct.ThrowIfCancellationRequested();
             Item = new StorageItemImageSource(file);
 
             // コンストラクタで初期化済みの項目はOnPropertyChanged発火も回避したいので更新しない

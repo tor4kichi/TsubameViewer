@@ -17,6 +17,7 @@ public sealed class ApplicationSettings : FlagsRepositoryBase
         _IsUINavigationFocusAssistanceEnabled = Read(false, nameof(IsUINavigationFocusAssistanceEnabled));
         _isAppMenuShowWithLeft = Read(true, nameof(IsAppMenuShowWithLeft));
         _isDisplayMostRecentlyUsedList = Read(true, nameof(IsDisplayMostRecentlyUsedList));
+        _isPinnedSearchesExpanded = Read(false, nameof(IsPinnedSearchesExpanded));
     }
 
     public static string GetDefaultLocale()
@@ -76,6 +77,13 @@ public sealed class ApplicationSettings : FlagsRepositoryBase
     {
         get => _isDisplayMostRecentlyUsedList;
         set => SetProperty(ref _isDisplayMostRecentlyUsedList, value);
+    }
+
+    private bool _isPinnedSearchesExpanded;
+    public bool IsPinnedSearchesExpanded
+    {
+        get => _isPinnedSearchesExpanded;
+        set => SetProperty(ref _isPinnedSearchesExpanded, value);
     }
 }
 

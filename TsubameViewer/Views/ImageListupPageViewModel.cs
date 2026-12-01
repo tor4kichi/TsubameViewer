@@ -210,6 +210,7 @@ public sealed partial class ImageListupPageViewModel
 
     private IImageSource? _currentImageSource;
     IImageCollectionContext? _imageCollectionContext;
+    public string? SearchFolderPath => (_imageCollectionContext as FolderImageCollectionContext)?.Folder.Path;
     static readonly Core.AsyncLock _refreshLock = new();
 
     [ObservableProperty]
@@ -652,6 +653,8 @@ public sealed partial class ImageListupPageViewModel
         }
 
         IsFavoriteAlbam = false;
+        (_currentImageSource as IDisposable)?.Dispose();
+        _currentImageSource = null;
         (_imageCollectionContext as IDisposable)?.Dispose();
         _imageCollectionContext = null;
         CurrentFolderItem = null;
@@ -676,7 +679,7 @@ public sealed partial class ImageListupPageViewModel
         await Task.Delay(1);
         try
         {
-            (_currentImageSource, _imageCollectionContext) = await _imageCollectionManager.GetImageSourceAndContextAsync(path, pageName, ct);
+            (_currentImageSource, _imageCollectionContext) = await _imageCollectionManager.GetImageSourceAndContextAsync(path, pageName, ct, skipSingleArchiveDirectories: false);
 
             Guard.IsNotNull(_currentImageSource);
             Guard.IsNotNull(_imageCollectionContext);
@@ -1088,7 +1091,10 @@ public sealed partial class ImageListupPageViewModel
         if (_currentImageSource != null)
         {
             _displaySettingsByPathRepository.SetFolderAndArchiveSettings(_currentImageSource.Path, DefaultFolderListupMode.FolderOrContents);
-            _displaySettingsByPathRepository.SetParentFolderLastListupMode(Path.GetDirectoryName(_currentImageSource.Path), DefaultFolderListupMode.FolderOrContents);
+            if (DisplaySettingsByPathRepository.GetParentPath(_currentImageSource.Path) is { } parentPath)
+            {
+                _displaySettingsByPathRepository.SetParentFolderLastListupMode(parentPath, DefaultFolderListupMode.FolderOrContents);
+            }
         }
     }
 }

@@ -173,6 +173,7 @@
     <Compile Include="Models\Navigation\NavigationStackRepository.cs" />
     <Compile Include="Models\FolderItemListing\LocalBookmarkRepository.cs" />
     <Compile Include="Models\SourceFolders\IgnoreStorageItemRepository.cs" />
+    <Compile Include="Models\SourceFolders\SearchResultsRepository.cs" />
     <Compile Include="Models\SourceFolders\SourceOriginConstants.cs" />
     <Compile Include="Models\SourceFolders\SourceStorageItemIgnoringRequestMessage.cs" />
     <Compile Include="Models\SourceFolders\SourceStorageItemsRepository.cs" />
@@ -217,6 +218,7 @@
     <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform">
       <Version>6.2.14</Version>
     </PackageReference>
+    <PackageReference Include="PdfPig" Version="0.1.15" />
     <PackageReference Include="PDFtoImage">
       <Version>4.1.1</Version>
     </PackageReference>

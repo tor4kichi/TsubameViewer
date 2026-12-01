@@ -113,7 +113,7 @@
                                      DataContext="{x:Bind}"
                                      Tag="{x:Bind}"
                                      Tapped="NavigationViewItem_Tapped"
-                                     IsExpanded="False"
+                                     IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
                                      Icon="{Binding Icon}"
                                      FlowDirection="RightToLeft"
                                      ctwu:FrameworkElementExtensions.Cursor="Hand">
@@ -710,6 +710,8 @@
         <VisualState>
           <VisualState.StateTriggers>
             <StateTrigger IsActive="{x:Bind NowShowTitlebarInFullScreen, Mode=OneWay}" />
+            <StateTrigger IsActive="{x:Bind NowShowTitlebarInFullScreenAndViewerHidden, Mode=OneWay}" />
+            <StateTrigger IsActive="{x:Bind NowShowTitlebarInFullScreenAndThirdaryVisible, Mode=OneWay}" />
           </VisualState.StateTriggers>
           <VisualState.Storyboard>
             <Storyboard>
@@ -774,12 +776,6 @@
             </wst:CompositeStateTrigger>
           </VisualState.StateTriggers>
           <VisualState.Setters>
-            <Setter Target="MyNavigationView.Margin"
-                    Value="0 48 0 0" />
-            <Setter Target="ViewerFrame.Margin"
-                    Value="0 48 0 0" />
-            <Setter Target="ThirdaryFrame.Margin"
-                    Value="0 48 0 0" />
             <Setter Target="TitlebarBG.(UIElement.RenderTransform).(TranslateTransform.Y)"
                     Value="0" />
             <Setter Target="TitlebarUIContainer.(UIElement.RenderTransform).(TranslateTransform.Y)"
@@ -790,6 +786,43 @@
                     Value="0" />
             <Setter Target="ThirdaryFrame.(UIElement.RenderTransform).(TranslateTransform.Y)"
                     Value="0" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+
+      <!-- Viewerのサイズを変えずに、他の画面だけタイトルバーの高さを確保する -->
+      <VisualStateGroup>
+        <VisualState>
+          <VisualState.StateTriggers>
+            <StateTrigger IsActive="{x:Bind NowShowTitlebarInFullScreenAndViewerHidden, Mode=OneWay}" />
+            <StateTrigger IsActive="{x:Bind NowShowTitlebarInFullScreenAndThirdaryVisible, Mode=OneWay}" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="MyNavigationView.Margin"
+                    Value="0 0 0 48" />
+            <Setter Target="ThirdaryFrame.Margin"
+                    Value="0 0 0 48" />
+          </VisualState.Setters>
+        </VisualState>
+        <VisualState>
+          <VisualState.StateTriggers>
+            <wst:FullScreenModeTrigger IsFullScreen="True" />
+          </VisualState.StateTriggers>
+        </VisualState>
+        <VisualState>
+          <VisualState.StateTriggers>
+            <wst:CompositeStateTrigger Operator="And">
+              <wst:UserInteractionModeTrigger InteractionMode="Mouse" />
+              <wst:DeviceFamilyStateTrigger DeviceFamily="Desktop" />
+            </wst:CompositeStateTrigger>
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="MyNavigationView.Margin"
+                    Value="0 48 0 0" />
+            <Setter Target="ViewerFrame.Margin"
+                    Value="0 48 0 0" />
+            <Setter Target="ThirdaryFrame.Margin"
+                    Value="0 48 0 0" />
           </VisualState.Setters>
         </VisualState>
       </VisualStateGroup>

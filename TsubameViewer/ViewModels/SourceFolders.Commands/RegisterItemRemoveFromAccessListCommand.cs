@@ -18,6 +18,7 @@ internal class RegisterItemRemoveFromAccessListCommand : IRelayCommand<IStorageI
 {
     readonly SourceStorageItemsRepository _sourceStorageItemsRepository;
     readonly IMessageDialogService _messageDialogService;
+    public SourceStorageItemsRepository.TokenListType PreferredListType { get; set; } = SourceStorageItemsRepository.TokenListType.FutureAccessList;
 
     public RegisterItemRemoveFromAccessListCommand(
         SourceStorageItemsRepository sourceStorageItemsRepository,
@@ -44,7 +45,11 @@ internal class RegisterItemRemoveFromAccessListCommand : IRelayCommand<IStorageI
         if (parameter == null) { return; }
         if (!parameter.IsSourceStorageItem) { return; }
         var messenger = Ioc.Default.GetRequiredService<IMessenger>();
-        var (token, item) = await _sourceStorageItemsRepository.GetSourceStorageItem(parameter.Path);
+        var (token, item) = await _sourceStorageItemsRepository.GetSourceStorageItem(parameter.Path, PreferredListType);
+        if (token == null && PreferredListType == SourceStorageItemsRepository.TokenListType.FutureAccessList)
+        {
+            (token, item) = await _sourceStorageItemsRepository.GetSourceStorageItem(parameter.Path, SourceStorageItemsRepository.TokenListType.MostRecentlyUsedList);
+        }
         if (token == null || item == null) { return; }
         if (token.TokenListType == SourceStorageItemsRepository.TokenListType.FutureAccessList)
         {
@@ -63,7 +68,7 @@ internal class RegisterItemRemoveFromAccessListCommand : IRelayCommand<IStorageI
         if (item.Path is { } path)
         {
             var deleteResult = await messenger.WorkWithBusyWallAsync(
-                async (ct) => await messenger.Send(new SourceStorageItemIgnoringRequestMessage(path)), CancellationToken.None);
+                async (ct) => await messenger.Send(new SourceStorageItemIgnoringRequestMessage(path, token.Token)), CancellationToken.None);
         }
 
         messenger.Send(new RemoveSourceStorageItemFromAppMessage(parameter));

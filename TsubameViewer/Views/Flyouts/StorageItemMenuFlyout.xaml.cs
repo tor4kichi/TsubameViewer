@@ -31,6 +31,7 @@ namespace TsubameViewer.Views.Flyouts;
 public sealed partial class StorageItemMenuFlyout : MenuFlyout
 {
     public bool IsRootPage { get; set; } = false;
+    public bool IsAccessHistory { get; set; } = false;
 
     public StorageItemMenuFlyout()
     {
@@ -63,6 +64,13 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
     readonly FavoriteAlbam _favoriteAlbam;
     readonly AlbamRepository _albamRepository;
     readonly LocalBookmarkRepository _bookmarkRepository;
+    bool _isAddingFolderToAppMenu;
+
+    static bool IsFolderRegistered(SourceStorageItemsRepository repository, string path)
+    {
+        return repository.GetParsistantItemsFromCache()
+            .Any(entry => string.Equals(entry.Path, path, StringComparison.OrdinalIgnoreCase));
+    }
 
     void FolderAndArchiveMenuFlyout_Opened(object sender, object e)
     {
@@ -80,6 +88,13 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
             flyout.Hide();
             return;
         }
+
+        var sourceStorageItemsRepository = Ioc.Default.GetRequiredService<SourceStorageItemsRepository>();
+        AddFolderToAppMenuItem.CommandParameter = itemVM;
+        AddFolderToAppMenuItem.IsEnabled = !_isAddingFolderToAppMenu;
+        AddFolderToAppMenuItem.Visibility = (IsAccessHistory
+            && itemVM.Item is StorageItemImageSource { StorageItem: StorageFolder }
+            && !IsFolderRegistered(sourceStorageItemsRepository, itemVM.Path)).TrueToVisible();
 
         if (itemVM.Selection is not null and var selection && selection.IsSelectionModeEnabled && selection.SelectedItems.Count >= 2)
         {
@@ -286,6 +301,9 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
         }
 
         RemoveFromAccessListMenuItem.Visibility = IsRootPage.TrueToVisible();
+        ((RegisterItemRemoveFromAccessListCommand)RemoveFromAccessListMenuItem.Command).PreferredListType = IsAccessHistory
+            ? SourceStorageItemsRepository.TokenListType.MostRecentlyUsedList
+            : SourceStorageItemsRepository.TokenListType.FutureAccessList;
         RemoveFromAccessListMenuItem.CommandParameter = itemVM;
 
 
@@ -334,6 +352,37 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
         
 
         Debug.WriteLine($"StorateItemMenuFlyout.Opened: {TimeProvider.System.GetElapsedTime(time)}");
+    }
+
+    void AddFolderToAppMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isAddingFolderToAppMenu) { return; }
+        if (AddFolderToAppMenuItem.CommandParameter is not IStorageItemViewModel itemVM
+            || itemVM.Item is not StorageItemImageSource { StorageItem: StorageFolder folder })
+        {
+            throw new InvalidOperationException("The selected access history item is not a folder.");
+        }
+
+        AsyncTaskErrorHandler.Handle((this, folder), static async state =>
+        {
+            var (flyout, folder) = state;
+            flyout._isAddingFolderToAppMenu = true;
+            try
+            {
+                var repository = Ioc.Default.GetRequiredService<SourceStorageItemsRepository>();
+                if (!IsFolderRegistered(repository, folder.Path))
+                {
+                    await repository.AddItemPersistantAsync(folder, SourceOriginConstants.AccessHistory);
+                }
+
+                Ioc.Default.GetRequiredService<IMessenger>()
+                    .SendShowTextNotificationMessage("FolderAddedToAppMenu".Translate(folder.Name));
+            }
+            finally
+            {
+                flyout._isAddingFolderToAppMenu = false;
+            }
+        });
     }
 
 
