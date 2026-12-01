@@ -393,7 +393,7 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
                 {
                     if (_pathToLastScrollPosition.TryGetValue(HashHelper.CalculateFNV1a64(_vm.DisplayCurrentPath!), out double ratio))
                     {
-                        //await listView.WaitFillingValue(x => x.ContainerFromIndex(0) != null, ct);
+                        await sv.WaitFillingValue(x => x.ExtentHeight > 0 && x.ViewportHeight > 0, ct);
                         bool result = sv.ChangeView(null, ratio * sv.ScrollableHeight, null, true);
                         Debug.WriteLine($"Restore ScrollPosition: {ratio * 100:F0}% {_vm.DisplayCurrentPath}");
                     }
