@@ -1,8 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
+using LiteDB;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SharpCompress.Archives;
+using TsubameViewer.Core.Models;
 using TsubameViewer.Core.Models.FolderItemListing;
 using TsubameViewer.Core.Models.ImageViewer;
 using TsubameViewer.Core.Models.ImageViewer.ImageSource;
@@ -193,6 +198,271 @@ namespace TsubameViewer.Core.Test
         }
 
         [TestMethod]
+        public void OpenDirectorySkipsSingleChildChainsFromAnyDirectory()
+        {
+            var collection = CreateCollection(new Dictionary<string, int[]>
+            {
+                [""] = Array.Empty<int>(),
+                ["other"] = new[] { 0 },
+                ["book"] = Array.Empty<int>(),
+                ["book/wrapper"] = Array.Empty<int>(),
+                ["book/wrapper/pages"] = new[] { 1 },
+            });
+            var book = collection.GetDirectoryTokenFromPath("book");
+            var pages = collection.GetDirectoryTokenFromPath("book/wrapper/pages");
+
+            Assert.AreSame(collection.RootDirectoryToken, collection.GetOpenDirectory(collection.RootDirectoryToken));
+            Assert.AreSame(pages, collection.GetOpenDirectory(book));
+            Assert.AreSame(pages, collection.GetOpenDirectory(pages));
+            Assert.AreEqual("book/wrapper/pages/", collection.GetDirectoryPageKey(pages));
+            Assert.AreEqual(string.Empty, collection.GetDirectoryPageKey(collection.RootDirectoryToken));
+        }
+
+        [TestMethod]
+        public void OpenDirectoryStopsAtFilesOrBranchesAndHandlesEmptyLeaf()
+        {
+            var collection = CreateCollection(new Dictionary<string, int[]>
+            {
+                [""] = Array.Empty<int>(),
+                ["wrapper"] = Array.Empty<int>(),
+                ["wrapper/with-file"] = new[] { 0 },
+                ["wrapper/with-file/child"] = new[] { 1 },
+            });
+            var withFile = collection.GetDirectoryTokenFromPath("wrapper/with-file");
+            Assert.AreSame(withFile, collection.GetOpenDirectory(collection.RootDirectoryToken));
+            Assert.AreSame(withFile, collection.GetOpenDirectory(withFile));
+
+            var branches = CreateCollection(new Dictionary<string, int[]>
+            {
+                [""] = Array.Empty<int>(),
+                ["wrapper"] = Array.Empty<int>(),
+                ["wrapper/first"] = new[] { 0 },
+                ["wrapper/second"] = new[] { 1 },
+            });
+            Assert.AreSame(branches.GetDirectoryTokenFromPath("wrapper"), branches.GetOpenDirectory(branches.RootDirectoryToken));
+
+            var empty = CreateCollection(new Dictionary<string, int[]>
+            {
+                [""] = Array.Empty<int>(),
+                ["empty"] = Array.Empty<int>(),
+            });
+            var emptyLeaf = empty.GetOpenDirectory(empty.RootDirectoryToken);
+            Assert.AreSame(empty.GetDirectoryTokenFromPath("empty"), emptyLeaf);
+            Assert.IsFalse(empty.IsExistImageFromDirectory(emptyLeaf));
+        }
+
+        [TestMethod]
+        public void RealArchiveBuildsCanonicalFoldersAndOpensUppercaseImageLeaf()
+        {
+            using var stream = CreateZip("book/", "book/chapter/", "book/chapter/PAGE.JPG");
+            using var archive = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(stream);
+            using var db = new LiteDatabase(new MemoryStream());
+            var cache = new ArchiveFileInnerStructureCache(db);
+            var structure = cache.GetOrCreateStructure("book.zip", 10, archive, default);
+            var collection = new ArchiveImageCollection(null, archive, structure, null);
+            var leaf = collection.GetOpenDirectory(collection.RootDirectoryToken);
+
+            CollectionAssert.AreEquivalent(new[] { "", "book", "book/chapter" }, structure.FilesByFolder.Keys.ToArray());
+            CollectionAssert.AreEquivalent(new[] { "book", "book/chapter" }, structure.DirectoryEntryIndex.Keys.ToArray());
+            Assert.IsTrue(structure.DirectoryEntryIndex.Values.All(index => archive.Entries.ElementAt(index).IsDirectory));
+            Assert.AreEqual("book/chapter", leaf.Key);
+            Assert.IsFalse(leaf.IsRoot);
+            Assert.IsTrue(collection.IsExistImageFromDirectory(leaf));
+            Assert.AreSame(leaf, collection.GetSingleLeafDirectoryContainingAllFiles());
+        }
+
+        [TestMethod]
+        public void ExplicitDirectoriesAreNotCountedAsFilesEvenWhenCached()
+        {
+            using var stream = CreateZip("book/", "book/chapter/", "book/chapter/page.jpg", "book/chapter/empty/");
+            using var archive = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(stream);
+            using var db = new LiteDatabase(new MemoryStream());
+            var cache = new ArchiveFileInnerStructureCache(db);
+            var structure = cache.AddOrUpdateStructure("directories.zip", 10, archive, default);
+            var entries = archive.Entries.ToArray();
+
+            Assert.AreEqual(0, structure.FilesByFolder[""].Length);
+            Assert.AreEqual(0, structure.FilesByFolder["book"].Length);
+            Assert.AreEqual(0, structure.FilesByFolder["book/chapter/empty"].Length);
+            Assert.AreEqual("book/chapter/page.jpg", entries[structure.FilesByFolder["book/chapter"].Single()].Key);
+            Assert.IsTrue(structure.FilesByFolder.Values.SelectMany(indices => indices).All(index => !entries[index].IsDirectory));
+
+            structure.StructureVersion = 1;
+            structure.FilesByFolder["book"] = new[] { structure.DirectoryEntryIndex["book/chapter"] };
+            db.GetCollection<ArchiveFileInnerSturcture>().Upsert(structure);
+
+            var rebuilt = cache.GetOrCreateStructure("directories.zip", 10, archive, default);
+            Assert.AreEqual(0, rebuilt.FilesByFolder["book"].Length);
+            Assert.IsTrue(rebuilt.FilesByFolder.Values.SelectMany(indices => indices).All(index => !entries[index].IsDirectory));
+            var collection = new ArchiveImageCollection(null, archive, rebuilt, null);
+            Assert.AreSame(collection.GetDirectoryTokenFromPath("book/chapter"), collection.GetOpenDirectory(collection.RootDirectoryToken));
+        }
+
+        [TestMethod]
+        public void DirectoryPathsMisreportedAsFilesDoNotBlockSkipping()
+        {
+            using var stream = CreateZip("book/", "book/chapter/", "book/chapter/page.jpg");
+            using var archive = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(stream);
+            using var db = new LiteDatabase(new MemoryStream());
+            var proxy = DispatchProxy.Create<IArchive, MisreportedDirectoryArchive>();
+            ((MisreportedDirectoryArchive)proxy).Source = archive;
+            var structure = new ArchiveFileInnerStructureCache(db).AddOrUpdateStructure("misreported.zip", 10, proxy, default);
+            var collection = new ArchiveImageCollection(null, proxy, structure, null);
+
+            Assert.AreEqual(0, structure.FilesByFolder[""].Length);
+            Assert.AreEqual(0, structure.FilesByFolder["book"].Length);
+            Assert.AreEqual(1, structure.FilesByFolder["book/chapter"].Length);
+            Assert.AreEqual(1, structure.FileIndexies.Length);
+            Assert.AreEqual(0, structure.DirectoryEntryIndex.Count);
+            Assert.AreSame(collection.GetDirectoryTokenFromPath("book/chapter"), collection.GetOpenDirectory(collection.RootDirectoryToken));
+        }
+
+        public class MisreportedDirectoryArchive : DispatchProxy
+        {
+            public IArchive Source { get; set; }
+
+            protected override object Invoke(MethodInfo method, object[] args)
+            {
+                if (method.Name == "get_Entries")
+                {
+                    return Source.Entries.Select(entry =>
+                    {
+                        var proxy = DispatchProxy.Create<IArchiveEntry, MisreportedDirectoryEntry>();
+                        ((MisreportedDirectoryEntry)proxy).Source = entry;
+                        return proxy;
+                    }).ToArray();
+                }
+
+                return method.Invoke(Source, args);
+            }
+        }
+
+        public class MisreportedDirectoryEntry : DispatchProxy
+        {
+            public IArchiveEntry Source { get; set; }
+
+            protected override object Invoke(MethodInfo method, object[] args)
+            {
+                return method.Name == "get_IsDirectory" ? false : method.Invoke(Source, args);
+            }
+        }
+
+        [TestMethod]
+        public void RealArchiveNormalizesMixedSeparatorsAndKeepsImplicitDirectories()
+        {
+            using var stream = CreateZip("book/", "book\\chapter\\PAGE.JPG", "book/chapter/other.PNG");
+            using var archive = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(stream);
+            using var db = new LiteDatabase(new MemoryStream());
+            var structure = new ArchiveFileInnerStructureCache(db).GetOrCreateStructure("mixed.zip", 10, archive, default);
+            var collection = new ArchiveImageCollection(null, archive, structure, null);
+            var leaf = collection.GetOpenDirectory(collection.RootDirectoryToken);
+
+            CollectionAssert.AreEquivalent(new[] { "", "book", "book/chapter" }, structure.FilesByFolder.Keys.ToArray());
+            CollectionAssert.AreEquivalent(new[] { "book" }, structure.DirectoryEntryIndex.Keys.ToArray());
+            Assert.AreEqual("book/chapter", leaf.Key);
+            Assert.AreEqual(2, leaf.FileIndexes.Length);
+            Assert.AreSame(collection.GetDirectoryTokenFromPath("book"), leaf.ParentToken);
+            Assert.AreEqual(0, collection.GetIndexFromKeyAsync("book/chapter/", FileSortType.TitleAscending, default).Result);
+        }
+
+        [TestMethod]
+        public void OldArchiveCacheIsRebuiltEvenWhenSizeIsUnchanged()
+        {
+            using var stream = CreateZip("wrapper/chapter/PAGE.JPG");
+            using var archive = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(stream);
+            using var db = new LiteDatabase(new MemoryStream());
+            var cache = new ArchiveFileInnerStructureCache(db);
+            var original = cache.GetOrCreateStructure("old.zip", 10, archive, default);
+            original.StructureVersion = 0;
+            original.FilesByFolder = new Dictionary<string, int[]> { ["wrapper/chapter"] = new[] { 0 } };
+            db.GetCollection<ArchiveFileInnerSturcture>().Upsert(original);
+
+            var rebuilt = cache.GetOrCreateStructure("old.zip", 10, archive, default);
+            var collection = new ArchiveImageCollection(null, archive, rebuilt, null);
+            var leaf = collection.GetOpenDirectory(collection.RootDirectoryToken);
+            Assert.AreNotEqual(0, rebuilt.StructureVersion);
+            CollectionAssert.AreEquivalent(new[] { "", "wrapper", "wrapper/chapter" }, rebuilt.FilesByFolder.Keys.ToArray());
+            Assert.AreEqual("wrapper/chapter", leaf.Key);
+            Assert.IsFalse(leaf.IsRoot);
+            Assert.IsTrue(collection.IsExistImageFromDirectory(leaf));
+        }
+
+        [TestMethod]
+        public void RealArchiveSkipsNonImagesOutsideLeafAndHandlesEmptyArchives()
+        {
+            using var stream = CreateZip("readme.txt", "wrapper/note.txt", "wrapper/page.JPG", "wrapper/page2.PnG");
+            using var archive = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(stream);
+            using var db = new LiteDatabase(new MemoryStream());
+            var cache = new ArchiveFileInnerStructureCache(db);
+            var structure = cache.GetOrCreateStructure("files.zip", 10, archive, default);
+            Assert.AreEqual(0, structure.FilesByFolder[""].Length);
+            CollectionAssert.AreEquivalent(new[] { "wrapper/page.JPG", "wrapper/page2.PnG" },
+                structure.FilesByFolder["wrapper"].Select(index => structure.Items[index]).ToArray());
+            Assert.AreEqual(4, structure.FileIndexies.Length);
+            Assert.AreEqual(4, structure.FileIndexiesSortWithDateTime.Length);
+
+            structure.StructureVersion = 2;
+            structure.FilesByFolder[""] = new[] { Array.IndexOf(structure.Items, "readme.txt") };
+            db.GetCollection<ArchiveFileInnerSturcture>().Upsert(structure);
+            structure = cache.GetOrCreateStructure("files.zip", 10, archive, default);
+            Assert.AreEqual(0, structure.FilesByFolder[""].Length);
+
+            var collection = new ArchiveImageCollection(null, archive, structure, null);
+            var leaf = collection.GetDirectoryTokenFromPath("wrapper");
+            Assert.AreSame(leaf, collection.GetOpenDirectory(collection.RootDirectoryToken));
+            Assert.AreSame(leaf, collection.GetSingleLeafDirectoryContainingAllFiles());
+
+            using var withCoverStream = CreateZip("cover.JPG", "wrapper/page.jpg");
+            using var withCoverArchive = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(withCoverStream);
+            var withCover = cache.GetOrCreateStructure("cover.zip", 10, withCoverArchive, default);
+            var withCoverCollection = new ArchiveImageCollection(null, withCoverArchive, withCover, null);
+            Assert.AreSame(withCoverCollection.RootDirectoryToken, withCoverCollection.GetOpenDirectory(withCoverCollection.RootDirectoryToken));
+            Assert.IsNull(withCoverCollection.GetSingleLeafDirectoryContainingAllFiles());
+
+            using var noImagesStream = CreateZip("readme.txt", "wrapper/note.txt");
+            using var noImagesArchive = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(noImagesStream);
+            var noImages = cache.GetOrCreateStructure("notes.zip", 10, noImagesArchive, default);
+            var noImagesCollection = new ArchiveImageCollection(null, noImagesArchive, noImages, null);
+            Assert.IsTrue(noImages.FilesByFolder.Values.All(indices => indices.Length == 0));
+            Assert.AreEqual(2, noImages.FileIndexies.Length);
+            Assert.IsNull(noImagesCollection.GetSingleLeafDirectoryContainingAllFiles());
+
+            using var emptyStream = CreateZip();
+            using var emptyArchive = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(emptyStream);
+            var empty = new ArchiveFileInnerStructureCache(db).GetOrCreateStructure("empty.zip", 0, emptyArchive, default);
+            CollectionAssert.AreEquivalent(new[] { "" }, empty.FilesByFolder.Keys.ToArray());
+            Assert.AreEqual(0, empty.FileIndexies.Length);
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            Assert.ThrowsException<OperationCanceledException>(() =>
+                new ArchiveFileInnerStructureCache(db).AddOrUpdateStructure("cancelled.zip", 0, emptyArchive, cancellation.Token));
+        }
+
+        [TestMethod]
+        public void SupportedFileNamesAreCaseInsensitive()
+        {
+            Assert.IsTrue(SupportedFileTypesHelper.IsSupportedImageFileExtension("book/page.JpG"));
+            Assert.IsTrue(SupportedFileTypesHelper.IsSupportedArchiveFileExtension("book.CbZ"));
+            Assert.IsTrue(SupportedFileTypesHelper.IsSupportedEBookFileExtension("book.EpUb"));
+            Assert.IsTrue(SupportedFileTypesHelper.IsSupportedMovieFileExtension("movie.Mp4"));
+            Assert.IsFalse(SupportedFileTypesHelper.IsSupportedImageFileExtension("book/page.jpg.txt"));
+        }
+
+        private static MemoryStream CreateZip(params string[] names)
+        {
+            var stream = new MemoryStream();
+            using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            {
+                foreach (var name in names)
+                {
+                    zip.CreateEntry(name);
+                }
+            }
+            stream.Position = 0;
+            return stream;
+        }
+
+        [TestMethod]
         public void RarThumbnailSearchPrefersCoverWithinEntryLimit()
         {
             var entries = new[] { "folder/", "page.jpg", "readme.txt", "cover.png" };
@@ -231,7 +501,7 @@ namespace TsubameViewer.Core.Test
         {
             var structure = new ArchiveFileInnerSturcture
             {
-                Items = new[] { "readme.txt", "book/page.jpg" },
+                Items = new[] { "book/cover.jpg", "book/page.jpg" },
                 FileIndexies = filesByFolder.Values.SelectMany(x => x).Distinct().ToArray(),
                 FileIndexiesSortWithDateTime = filesByFolder.Values.SelectMany(x => x).Distinct().ToArray(),
                 FolderPathSeparator = '/',

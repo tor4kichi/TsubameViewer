@@ -158,25 +158,25 @@ public static class SupportedFileTypesHelper
     public static bool IsSupportedArchiveFileExtension(string fileNameOrExtension)
     {
         if (SupportedArchiveFileExtensions.Contains(fileNameOrExtension)) { return true; }
-        else { return SupportedArchiveFileExtensions.Any(x => fileNameOrExtension.EndsWith(x, StringComparison.Ordinal)); }
+        else { return SupportedArchiveFileExtensions.Any(x => fileNameOrExtension.EndsWith(x, StringComparison.OrdinalIgnoreCase)); }
     }
 
     public static bool IsSupportedImageFileExtension(string fileNameOrExtension)
     {
         if (SupportedImageFileExtensions.Contains(fileNameOrExtension)) { return true; }
-        else { return SupportedImageFileExtensions.Any(x => fileNameOrExtension.EndsWith(x, StringComparison.Ordinal)); }
+        else { return SupportedImageFileExtensions.Any(x => fileNameOrExtension.EndsWith(x, StringComparison.OrdinalIgnoreCase)); }
     }
 
     public static bool IsSupportedEBookFileExtension(string fileNameOrExtension)
     {
         if (SupportedEBookFileExtensions.Contains(fileNameOrExtension)) { return true; }
-        else { return SupportedEBookFileExtensions.Any(x => fileNameOrExtension.EndsWith(x, StringComparison.Ordinal)); }
+        else { return SupportedEBookFileExtensions.Any(x => fileNameOrExtension.EndsWith(x, StringComparison.OrdinalIgnoreCase)); }
     }
 
     public static bool IsSupportedMovieFileExtension(string fileNameOrExtension)
     {
         if (SupportedMovieFileExtensions.Contains(fileNameOrExtension)) { return true; }
-        else { return SupportedMovieFileExtensions.Any(x => fileNameOrExtension.EndsWith(x, StringComparison.Ordinal)); }
+        else { return SupportedMovieFileExtensions.Any(x => fileNameOrExtension.EndsWith(x, StringComparison.OrdinalIgnoreCase)); }
     }
 
     public static StorageItemTypes FileExtensionToStorageItemType(string fileType)
