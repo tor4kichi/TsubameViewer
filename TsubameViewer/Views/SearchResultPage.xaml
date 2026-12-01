@@ -101,13 +101,13 @@
             </AutoSuggestBox.ItemTemplate>
           </AutoSuggestBox>
         </uwpControls:DockPanel>
-        <StackPanel Orientation="Horizontal"
-                    Margin="8 0"
-                    HorizontalAlignment="Right"
-                    Spacing="8">
+        <uwpControls:DockPanel 
+                    Margin="8 0">
           <DropDownButton Content="{x:Bind _vm.SortLabel, Mode=OneWay}"
                           ToolTipService.ToolTip="{i18nExt:Localize Key=FileSortTitle}"
-                          AutomationProperties.Name="{i18nExt:Localize Key=FileSortTitle}">
+                          AutomationProperties.Name="{i18nExt:Localize Key=FileSortTitle}"
+                          CornerRadius="4"
+                          uwpControls:DockPanel.Dock="Left">
             <DropDownButton.Flyout>
               <MenuFlyout>
                 <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.TitleAscending}"
@@ -122,10 +122,11 @@
             </DropDownButton.Flyout>
           </DropDownButton>
           <TextBlock Margin="0 0 0 0"
-                     VerticalAlignment="Center">
+                     VerticalAlignment="Center"
+                     HorizontalAlignment="Right">
             <Run Text="{x:Bind _vm.HitCount, Mode=OneWay, Converter={StaticResource LocalizeKeyAsParametersConverter}, ConverterParameter='Search_DisplayItemsCount'}" />
           </TextBlock>
-        </StackPanel>
+        </uwpControls:DockPanel>
       </StackPanel>
       <uwpControls1:AdaptiveGridView ItemsSource="{Binding Source={StaticResource SearchResultItemsViewSource}}"
                                     x:Name="FoldersAdaptiveGridView"
