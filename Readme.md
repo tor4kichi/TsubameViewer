@@ -21,8 +21,6 @@ Windows専用の画像・小説・動画ビューアです
 
 * [ツバメビューアの使い方](https://tor4kichi.github.io/tsubame_viewer/how-to-use_ja)
 
-検索結果はフォルダごとに表示され、各フォルダ内の項目をタイトル・作成日・更新日の昇順または降順で並び替えられます。検索結果のキャッシュと選択した並び順はピン留めした検索でのみ保存され、ピン留めを解除するとキャッシュは削除されます。検索をピン留めするとキャッシュを作成するために検索を再実行します。更新日順では取得済みの情報から表示し、更新日が分かり次第並び直します。取得できない項目は末尾に表示されます。
-
 ## アプリ概要
 
 * フォルダをアプリに登録して利用開始
@@ -36,18 +34,13 @@ Windows専用の画像・小説・動画ビューアです
 * 広告無し・課金無しですべての機能にアクセス可能
 * 開発支援アドオンとしてアプリ内課金があります。アドオンを購入して開発者を応援してください
 
-（ホームページに続く）
+詳しくはホームページをご覧ください
 
-## ホームページは tor4kichi.github.io に移動しました。下記リンクをご確認ください。
-
-[ツバメビューアのホームページはこちら](https://tor4kichi.github.io/tsubame_viewer/about_ja.html)
+[ツバメビューアのホームページ](https://tor4kichi.github.io/tsubame_viewer/about_ja.html)
 
 
 [Click here for the TsubameViewer homepage.](https://tor4kichi.github.io/tsubame_viewer/about_en.html)
 
-## 翻訳協力について/Translation Support
-
-[https://github.com/tor4kichi/TsubameViewer/issues/20](https://github.com/tor4kichi/TsubameViewer/issues/20)
 
 ## ライセンス GPLv3
 
