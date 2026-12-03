@@ -165,7 +165,8 @@ public sealed partial class SourceStorageItemsPageViewModel
 
         _comparison = (x, y) =>
         {
-            return _sourceStorageItemsRepository.GetOrderFromPath(x.Path).CompareTo(_sourceStorageItemsRepository.GetOrderFromPath(y.Path));
+            return _sourceStorageItemsRepository.GetOrderFromPath(x.Path, TokenListType.FutureAccessList)
+                .CompareTo(_sourceStorageItemsRepository.GetOrderFromPath(y.Path, TokenListType.FutureAccessList));
         };
 
         _messenger.Register<RemoveSourceStorageItemFromAppMessage>(this);
@@ -187,7 +188,7 @@ public sealed partial class SourceStorageItemsPageViewModel
                         Token = args.Token,
                         Path = args.StorageItem.Path,
                         TokenListType = m.Value.ListType,
-                        Order = _sourceStorageItemsRepository.GetOrderFromPath(args.StorageItem.Path),
+                        Order = _sourceStorageItemsRepository.GetOrderFromPath(args.StorageItem.Path, TokenListType.FutureAccessList),
                     };
                     folderItem = new RegisteredFolderViewModel(
                         entry,
@@ -335,7 +336,7 @@ public sealed partial class SourceStorageItemsPageViewModel
             .Debounce(TimeSpan.FromMilliseconds(50))
             .Subscribe(Folders, (_, s) => 
             {
-                _sourceStorageItemsRepository.UpdateOrder(s.Skip(1).Select(x => x.Path));
+                _sourceStorageItemsRepository.UpdateOrder(s.Skip(1).Select(x => x.Path), TokenListType.FutureAccessList);
                 Debug.WriteLine("Source Folders order saved!");
                 _messenger.Send<SourceStorageItemReorderedMessage>();
             })
@@ -389,7 +390,7 @@ public sealed partial class SourceStorageItemsPageViewModel
         {
             if (!orders.ContainsKey(item.Path))
             {
-                orders.Add(item.Path, _sourceStorageItemsRepository.GetOrderFromPath(item.Path));
+                orders.Add(item.Path, _sourceStorageItemsRepository.GetOrderFromPath(item.Path, TokenListType.MostRecentlyUsedList));
             }
         }
 

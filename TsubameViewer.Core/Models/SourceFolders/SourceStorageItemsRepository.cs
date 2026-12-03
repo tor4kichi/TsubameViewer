@@ -30,6 +30,8 @@ public sealed class SourceStorageItemsRepository
 {
     internal async Task RefreshTokenToPathDbAsync()
     {
+        var existingOrders = _tokenToPathRepository.ReadAllItems()
+            .ToDictionary(x => (x.TokenListType, x.Token), x => x.Order);
         _tokenToPathRepository.Clear();
 
         foreach (var entry in StorageApplicationPermissions.FutureAccessList.Entries)
@@ -37,7 +39,10 @@ public sealed class SourceStorageItemsRepository
             try
             {
                 var item = await StorageApplicationPermissions.FutureAccessList.GetItemAsync(entry.Token, AccessCacheOptions.FastLocationsOnly);
-                _tokenToPathRepository.Add(TokenListType.FutureAccessList, entry.Token, item.Path);
+                var existingOrder = existingOrders.TryGetValue((TokenListType.FutureAccessList, entry.Token), out var order)
+                    ? order
+                    : (int?)null;
+                _tokenToPathRepository.Add(TokenListType.FutureAccessList, entry.Token, item.Path, existingOrder);
             }
             catch
             {
@@ -50,7 +55,10 @@ public sealed class SourceStorageItemsRepository
             try
             {
                 var item = await StorageApplicationPermissions.MostRecentlyUsedList.GetItemAsync(entry.Token, AccessCacheOptions.FastLocationsOnly);
-                _tokenToPathRepository.Add(TokenListType.MostRecentlyUsedList, entry.Token, item.Path);                    
+                var existingOrder = existingOrders.TryGetValue((TokenListType.MostRecentlyUsedList, entry.Token), out var order)
+                    ? order
+                    : (int?)null;
+                _tokenToPathRepository.Add(TokenListType.MostRecentlyUsedList, entry.Token, item.Path, existingOrder);
             }
             catch
             {
@@ -115,17 +123,15 @@ public sealed class SourceStorageItemsRepository
             _collection.EnsureIndex(x => x.TokenListType);
         }
 
-        public void Add(TokenListType tokenListType, string token, string path)
+        public void Add(TokenListType tokenListType, string token, string path, int? existingOrder = null)
         {
             // 古いトークンは捨てるように
             _collection.DeleteMany(x => x.Path == path && x.TokenListType == tokenListType);
 
-            int order = 0;
-            try
-            {
-                order = _collection.Count();
-            }
-            catch {}
+            var order = existingOrder ?? _collection.Find(x => x.TokenListType == tokenListType)
+                .Select(x => x.Order)
+                .DefaultIfEmpty(-1)
+                .Max() + 1;
             _collection.Upsert(new TokenToPathEntry() 
             {
                 TokenListType = tokenListType,
@@ -135,12 +141,16 @@ public sealed class SourceStorageItemsRepository
             });
         }
 
-        public void UpdateOrderFromPath(IEnumerable<string> sortedTokens)
+        public void UpdateOrderFromPath(IEnumerable<string> sortedPaths, TokenListType tokenListType)
         {
-            foreach (var (i, path) in sortedTokens.AsValueEnumerable().Index())
+            foreach (var (i, path) in sortedPaths.AsValueEnumerable().Index())
             {
                 if (string.IsNullOrEmpty(path)) { return; }
-                var entry = _collection.FindOne(x => x.Path.Equals(path, StringComparison.Ordinal));
+                var entry = _collection.FindOne(x => x.Path.Equals(path, StringComparison.Ordinal) && x.TokenListType == tokenListType);
+                if (entry is null)
+                {
+                    throw new InvalidOperationException($"No {tokenListType} storage item is registered for '{path}'.");
+                }
                 entry.Order = i;
                 _collection.Update(entry);
             }
@@ -293,9 +303,9 @@ public sealed class SourceStorageItemsRepository
         return _tokenToPathRepository.GetTokenFromPathExact(path)?.TokenListType == TokenListType.MostRecentlyUsedList;
     }
 
-    public void UpdateOrder(IEnumerable<string> sortedTokens)
+    public void UpdateOrder(IEnumerable<string> sortedPaths, TokenListType tokenListType)
     {
-        _tokenToPathRepository.UpdateOrderFromPath(sortedTokens);
+        _tokenToPathRepository.UpdateOrderFromPath(sortedPaths, tokenListType);
     }
     /// <summary>
     /// 指定パスにアクセス可能な登録フォルダへのアクセス権をアプリが保有しているかを検査します。<br />
@@ -584,9 +594,9 @@ public sealed class SourceStorageItemsRepository
         return _tokenToPathRepository.FindById(token)?.Path;
     }
 
-    public int GetOrderFromPath(string path)
+    public int GetOrderFromPath(string path, TokenListType tokenListType)
     {
-        return _tokenToPathRepository.GetTokenFromPath(path)?.Order ?? -1;
+        return _tokenToPathRepository.GetTokenFromPathExact(path, tokenListType)?.Order ?? -1;
     }
 
     public async Task<List<(IStorageItem item, string token, string metadata)>> GetParsistantItems(CancellationToken ct = default)
