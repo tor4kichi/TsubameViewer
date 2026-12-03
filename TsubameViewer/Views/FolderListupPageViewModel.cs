@@ -260,8 +260,7 @@ public sealed partial class FolderListupPageViewModel
             if (s is not IStorageItemViewModel itemVM) { return true; }
             if (string.IsNullOrEmpty(itemVM.Name)) { return true; }
             if (string.IsNullOrWhiteSpace(_filterText)) { return true; }
-            if (_migemoQueryRegexItems.All(x => x.IsMatch(itemVM.Name) == true)) { return true; }
-            return itemVM.Name.Contains(_filterText, StringComparison.OrdinalIgnoreCase);
+            return MigemoService.IsMatch(itemVM.Name, _filterText, _migemoQueryRegexItems);
         };
     }
 
@@ -466,30 +465,21 @@ public sealed partial class FolderListupPageViewModel
             .SubscribeAwait(this, static async (x, s, ct) =>
             {
                 if (s.NowLoading) { return; }
-                using (s.FileItemsView.DeferRefresh())
+                if (s._filterQueryCts != null)
                 {
-                    if (s._filterQueryCts != null)
-                    {
-                        s._filterQueryCts.Cancel();
-                        s._filterQueryCts.Dispose();
-                    }
-                    s._filterQueryCts = new CancellationTokenSource();
-                    var lastQueryCt = s._filterQueryCts.Token;
-                    s._migemoQueryRegexItems.Clear();
-                    if (s.FolderListingSettings.IsInPageSearchWithMigemo)
-                    {
-                        try
-                        {
-                            s._migemoQueryRegexItems.AddRange(
-                                x.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                                .Select(MigemoService.Query));
-                        }
-                        catch { }
-                    }
-
-                    if (s.NowLoading) { return; }
-                    s.FileItemsView.RefreshFilter(lastQueryCt);
+                    s._filterQueryCts.Cancel();
+                    s._filterQueryCts.Dispose();
                 }
+                s._filterQueryCts = new CancellationTokenSource();
+                var lastQueryCt = s._filterQueryCts.Token;
+                s._migemoQueryRegexItems.Clear();
+                if (s.FolderListingSettings.IsInPageSearchWithMigemo)
+                {
+                    MigemoService.TryAddQueryTerms(x, s._migemoQueryRegexItems);
+                }
+
+                if (s.NowLoading) { return; }
+                s.FileItemsView.RefreshFilterAndReset(lastQueryCt);
             }, AwaitOperation.Switch)
             .AddTo(ref db);
 

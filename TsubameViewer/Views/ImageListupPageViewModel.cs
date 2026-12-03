@@ -304,8 +304,7 @@ public sealed partial class ImageListupPageViewModel
             if (IsFavoriteFilteredDisplayEnabled && !itemVM.IsFavorite) { return false; }
             if (string.IsNullOrEmpty(itemVM.Name)) { return true; }
             if (string.IsNullOrWhiteSpace(_filterText)) { return true; }
-            if (_migemoQueryRegexItems.All(x => x.IsMatch(itemVM.Name) == true)) { return true; }
-            return itemVM.Name.Contains(_filterText, StringComparison.OrdinalIgnoreCase);
+            return MigemoService.IsMatch(itemVM.Name, _filterText, _migemoQueryRegexItems);
         };        
         SelectedFileSortType = FileSortType.UpdateTimeDecending;
         FileDisplayMode = _folderListingSettings.FileDisplayMode;        
@@ -569,30 +568,21 @@ public sealed partial class ImageListupPageViewModel
                 .SubscribeAwait(this, static async (x, s, ct)=>
                 {
                     if (s.NowLoadingItems) { return; }
-                    using (s.FileItemsView.DeferRefresh())
+                    if (s._filterQueryCts != null)
                     {
-                        if (s._filterQueryCts != null)
-                        {
-                            s._filterQueryCts.Cancel();
-                            s._filterQueryCts.Dispose();
-                        }
-                        s._filterQueryCts = new CancellationTokenSource();
-                        var lastQueryCt = s._filterQueryCts.Token;
-                        s._migemoQueryRegexItems.Clear();
-                        if (s._folderListingSettings.IsInPageSearchWithMigemo)
-                        {
-                            try
-                            {
-                                s._migemoQueryRegexItems.AddRange(
-                                    x.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                                    .Select(MigemoService.Query));
-                            }
-                            catch { }
-                        }
-
-                        if (s.NowLoadingItems) { return; }
-                        s.FileItemsView.RefreshFilter(lastQueryCt);
+                        s._filterQueryCts.Cancel();
+                        s._filterQueryCts.Dispose();
                     }
+                    s._filterQueryCts = new CancellationTokenSource();
+                    var lastQueryCt = s._filterQueryCts.Token;
+                    s._migemoQueryRegexItems.Clear();
+                    if (s._folderListingSettings.IsInPageSearchWithMigemo)
+                    {
+                        MigemoService.TryAddQueryTerms(x, s._migemoQueryRegexItems);
+                    }
+
+                    if (s.NowLoadingItems) { return; }
+                    s.FileItemsView.RefreshFilterAndReset(lastQueryCt);
                 }, AwaitOperation.Switch)
                 .AddTo(ref db);
 

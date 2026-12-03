@@ -93,8 +93,7 @@ public sealed partial class HistoryPageViewModel
             if (s is not IStorageItemViewModel itemVM) { return true; }            
             if (string.IsNullOrEmpty(itemVM.Name)) { return true; }
             if (string.IsNullOrWhiteSpace(_filterText)) { return true; }
-            if (_migemoQueryRegexItems.All(x => x.IsMatch(itemVM.Name) == true)) { return true; }
-            return itemVM.Name.Contains(_filterText, StringComparison.OrdinalIgnoreCase);
+            return MigemoService.IsMatch(itemVM.Name, _filterText, _migemoQueryRegexItems);
         };
     }
 
@@ -122,15 +121,9 @@ public sealed partial class HistoryPageViewModel
                     s._migemoQueryRegexItems.Clear();
                     if (s._folderListingSettings.IsInPageSearchWithMigemo)
                     {
-                        try
-                        {
-                            s._migemoQueryRegexItems.AddRange(
-                                x.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                                .Select(MigemoService.Query));
-                        }
-                        catch { }
+                        MigemoService.TryAddQueryTerms(x, s._migemoQueryRegexItems);
                     }
-                    s.FilteredItems.RefreshFilter(ct);
+                    s.FilteredItems.RefreshFilterAndReset(ct);
                 }, AwaitOperation.Switch)
                 .AddTo(ref db);
 

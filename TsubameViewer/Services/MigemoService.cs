@@ -1,6 +1,7 @@
 ﻿using CsMigemo;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -25,6 +26,35 @@ public sealed class MigemoService
 
     private string? _lastQuery;
     private Regex? _cachedRegex;
+
+    public static bool TryAddQueryTerms(string query, List<Regex> queryRegexes)
+    {
+        try
+        {
+            var generatedRegexes = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                .Select(Query)
+                .ToArray();
+            queryRegexes.AddRange(generatedRegexes);
+            return true;
+        }
+        catch (ArgumentException ex)
+        {
+            queryRegexes.Clear();
+            Debug.WriteLine($"Failed to create a Migemo regex. Falling back to literal search. {ex.Message}");
+            return false;
+        }
+    }
+
+    public static bool IsMatch(string text, string query, IReadOnlyList<Regex> queryRegexes)
+    {
+        if (text.Contains(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return queryRegexes.Count > 0 && queryRegexes.All(x => x.IsMatch(text));
+    }
+
     public static Regex Query(string q)
     {
         var migemo = Default;

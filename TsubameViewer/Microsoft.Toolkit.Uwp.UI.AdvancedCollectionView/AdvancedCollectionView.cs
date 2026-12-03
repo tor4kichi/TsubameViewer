@@ -125,6 +125,49 @@ namespace CommunityToolkit.WinUI
             HandleFilterChanged(ct);
         }
 
+        public void RefreshFilterAndReset(CancellationToken ct = default)
+        {
+            var currentItem = CurrentItem;
+            var filteredView = new List<object>(_source.Count);
+            var hasSortDescriptions = _sortDescriptions.Count > 0;
+
+            try
+            {
+                _sortProperties.Clear();
+                foreach (var item in _source)
+                {
+                    if (ct.IsCancellationRequested) { return; }
+                    if (_filter != null && !_filter(item)) { continue; }
+
+                    if (hasSortDescriptions)
+                    {
+                        var targetIndex = filteredView.BinarySearch(item, this);
+                        if (targetIndex < 0)
+                        {
+                            targetIndex = ~targetIndex;
+                        }
+
+                        filteredView.Insert(targetIndex, item);
+                    }
+                    else
+                    {
+                        filteredView.Add(item);
+                    }
+                }
+
+                if (ct.IsCancellationRequested) { return; }
+
+                _view.Clear();
+                _view.AddRange(filteredView);
+                OnVectorChanged(new VectorChangedEventArgs(CollectionChange.Reset));
+                MoveCurrentTo(currentItem);
+            }
+            finally
+            {
+                _sortProperties.Clear();
+            }
+        }
+
         /// <inheritdoc/>
         public void RefreshSorting()
         {
