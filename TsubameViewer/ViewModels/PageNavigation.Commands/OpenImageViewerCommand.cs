@@ -81,6 +81,7 @@ public sealed class OpenImageViewerCommand : CommandBase
                 if (type is StorageItemTypes.Image
                     or Core.Models.StorageItemTypes.EBook
                     or StorageItemTypes.Archive
+                    or StorageItemTypes.ArchiveFolder
                     or StorageItemTypes.Folder
                     or StorageItemTypes.Albam
                     or StorageItemTypes.AlbamImage)

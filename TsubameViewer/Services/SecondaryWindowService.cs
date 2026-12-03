@@ -14,6 +14,7 @@ using System.Text;
 using System.Threading.Tasks;
 using TsubameViewer.Core.Models;
 using TsubameViewer.Core.Models.ImageViewer;
+using TsubameViewer.Core.Models.ImageViewer.ImageSource;
 using TsubameViewer.Core.Models.Navigation;
 using TsubameViewer.Services.Navigation;
 using TsubameViewer.ViewModels;
@@ -214,7 +215,9 @@ public sealed class SecondaryWindowService
 
     public async Task OpenViewerAsync(IImageSource imageSource, bool alwaysOpenNewWindow = true)
     {
-        var itemType = SupportedFileTypesHelper.FileExtensionToStorageItemType(imageSource.Path);
+        var itemType = imageSource is ArchiveDirectoryImageSource
+            ? StorageItemTypes.ArchiveFolder
+            : SupportedFileTypesHelper.FileExtensionToStorageItemType(imageSource.Path);
         string pageName = "";
         if ((itemType is StorageItemTypes.Image
             or StorageItemTypes.Archive
