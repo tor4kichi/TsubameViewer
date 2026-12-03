@@ -581,45 +581,44 @@ sealed partial class App : Application
         return NavigationResult.Failed();
     }
 
-    static async Task<INavigationResult> NavigateAsync(IStorageItem storageItem, IMessenger? messenger = null)
+    static async Task<INavigationResult> NavigateAsync(IStorageItem storageItem)
     {
-        messenger ??= Ioc.Default.GetRequiredService<IMessenger>();
-        var sourceFolderRepository = Ioc.Default.GetService<SourceStorageItemsRepository>();
-
-        NavigationParameters parameters = new NavigationParameters();
-        parameters.Add(PageNavigationConstants.GeneralPathKey, Uri.EscapeDataString(storageItem.Path));
-
+        string? pageName = null;
         if (storageItem is StorageFolder folder)
         {
             var containerTypeManager = Ioc.Default.GetRequiredService<FolderContainerTypeManager>();
-            if (await containerTypeManager.GetFolderContainerTypeWithCacheAsync(folder, CancellationToken.None) == FolderContainerType.OnlyImages)
-            {
-                return await messenger.NavigateAsync(nameof(Views.ImageViewerPage), parameters, isForgetNavigation: true);
-            }
-            else
-            {
-                return await messenger.NavigateAsync(nameof(Views.FolderListupPage), parameters, isForgetNavigation: true);
-            }
+            pageName = await containerTypeManager.GetFolderContainerTypeWithCacheAsync(folder, CancellationToken.None) == FolderContainerType.OnlyImages
+                ? nameof(Views.ImageViewerPage)
+                : nameof(Views.FolderListupPage);
         }
         else if (storageItem is StorageFile file)
         {
-            if (SupportedFileTypesHelper.IsSupportedImageFileExtension(file.FileType)
-                || SupportedFileTypesHelper.IsSupportedArchiveFileExtension(file.FileType)
-                )
+            if (SupportedFileTypesHelper.IsSupportedArchiveFileExtension(file.FileType)
+                || SupportedFileTypesHelper.IsSupportedImageFileExtension(file.FileType))
             {
-                return await messenger.NavigateAsync(nameof(Views.ImageViewerPage), parameters, isForgetNavigation: true);
+                pageName = nameof(Views.ImageViewerPage);
             }
             else if (SupportedFileTypesHelper.IsSupportedEBookFileExtension(file.FileType))
             {
-                return await messenger.NavigateAsync(nameof(Views.EBookViewerPage), parameters, isForgetNavigation: true);
+                pageName = nameof(Views.EBookViewerPage);
             }
             else if (SupportedFileTypesHelper.IsSupportedMovieFileExtension(file.FileType))
             {
-                return await messenger.NavigateAsync(nameof(Views.MovieViewerPage), parameters, isForgetNavigation: true);
+                pageName = nameof(Views.MovieViewerPage);
             }
         }
 
-        return NavigationResult.Failed();
+        if (pageName is null)
+        {
+            return NavigationResult.Failed();
+        }
+
+        if (Window.Current.Content is not AppShell appShell)
+        {
+            throw new InvalidOperationException("The primary application shell is not initialized.");
+        }
+
+        return await appShell.NavigateOpenedStorageItemAsync(storageItem, pageName);
     }
 
     static async Task<INavigationResult> SecondatyTileArgumentNavigationAsync(SecondaryTileArguments args)

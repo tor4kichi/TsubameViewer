@@ -443,6 +443,7 @@ public sealed partial class AppShell : UserControl
     bool _isForgetNavigationRequested = false;
     List<INavigationParameters> _backParametersStack = new List<INavigationParameters>();
     List<INavigationParameters> _forwardParametersStack = new List<INavigationParameters>();
+    List<(Type PageType, INavigationParameters Parameters)>? _pendingNavigationBackStack;
 
     bool _isFirstNavigation = true;
     
@@ -763,8 +764,30 @@ public sealed partial class AppShell : UserControl
         GoBackButton.IsEnabled = CanHandleBackRequest();
         
 
+        if (_pendingNavigationBackStack is { } pendingNavigationBackStack)
+        {
+            _pendingNavigationBackStack = null;
+            _isForgetNavigationRequested = false;
+            frame.BackStack.Clear();
+            frame.ForwardStack.Clear();
+            _backParametersStack.Clear();
+            _forwardParametersStack.Clear();
+
+            foreach (var entry in pendingNavigationBackStack)
+            {
+                var parameters = entry.Parameters.Clone();
+                frame.BackStack.Add(new PageStackEntry(
+                    entry.PageType,
+                    parameters,
+                    PageTransitionHelper.MakeNavigationTransitionInfoFromPageName(entry.PageType.Name)));
+                _backParametersStack.Add(parameters);
+            }
+
+            GoBackButton.IsEnabled = CanHandleBackRequest();
+            SaveNaviagtionParameters();
+        }
         // 戻れない設定のページに到達したら Frame.BackStack から不要なPageEntryを削除する
-        if (_isForgetNavigationRequested)
+        else if (_isForgetNavigationRequested)
         {
             _isForgetNavigationRequested = false;
 
@@ -1153,14 +1176,220 @@ public sealed partial class AppShell : UserControl
     async Task ResetNavigationAsync()
     {
         ViewerFrame.Navigate(typeof(EmptyPage));
+        ThirdaryFrame.Navigate(typeof(EmptyPage));
 
         _backParametersStack.Clear();
         _forwardParametersStack.Clear();
         ContentFrame.BackStack.Clear();
         ContentFrame.ForwardStack.Clear();
+        _isForgetNavigationRequested = false;
 
         await _messenger.NavigateAsync(HomePageName);
         SaveNaviagtionParameters().FireAndForgetSafe();
+    }
+
+    public async Task<INavigationResult> NavigateOpenedStorageItemAsync(
+        IStorageItem storageItem,
+        string destinationPageName,
+        bool openViewerInSecondaryWindow = false)
+    {
+        var folderRoute = await GetRegisteredFolderRouteAsync(storageItem);
+        var isViewerDestination = _openWithViewerFramePageTypes
+            .Any(x => x.Name.Equals(destinationPageName, StringComparison.Ordinal));
+        var isFolderItem = storageItem is StorageFolder;
+        var contentRoute = isFolderItem && isViewerDestination
+            ? folderRoute.Take(Math.Max(0, folderRoute.Count - 1)).ToList()
+            : folderRoute;
+
+        string contentPageName;
+        string? contentPath;
+        if (contentRoute.Count > 0)
+        {
+            var lastFolder = contentRoute[^1];
+            contentPageName = isFolderItem && !isViewerDestination
+                ? destinationPageName
+                : lastFolder.PageName;
+            contentPath = lastFolder.Folder.Path;
+        }
+        else if (isFolderItem && !isViewerDestination)
+        {
+            contentPageName = destinationPageName;
+            contentPath = storageItem.Path;
+        }
+        else
+        {
+            contentPageName = HomePageName;
+            contentPath = null;
+        }
+
+        var backStack = new List<(Type PageType, INavigationParameters Parameters)>();
+        if (contentPageName != HomePageName)
+        {
+            backStack.Add((HomePageType, new NavigationParameters()));
+            foreach (var entry in contentRoute.Take(Math.Max(0, contentRoute.Count - 1)))
+            {
+                backStack.Add((
+                    _viewLocator.ResolveView(entry.PageName),
+                    CreateStorageItemNavigationParameters(entry.Folder.Path)));
+            }
+        }
+
+        var destinationParameters = CreateStorageItemNavigationParameters(storageItem.Path);
+        INavigationResult viewerResult = NavigationResult.Success;
+        var openViewerInPrimaryWindow = isViewerDestination && !openViewerInSecondaryWindow;
+        if (openViewerInPrimaryWindow)
+        {
+            viewerResult = await _messenger.NavigateAsync(destinationPageName, destinationParameters);
+            if (!viewerResult.IsSuccess)
+            {
+                return viewerResult;
+            }
+        }
+
+        var contentParameters = contentPath is null
+            ? new NavigationParameters()
+            : CreateStorageItemNavigationParameters(contentPath);
+        var contentResult = await NavigateContentPageWithBackStackAsync(contentPageName, contentParameters, backStack);
+        if (!contentResult.IsSuccess)
+        {
+            return contentResult;
+        }
+
+        if (!openViewerInPrimaryWindow)
+        {
+            ViewerFrame.Navigate(typeof(EmptyPage));
+        }
+        ThirdaryFrame.Navigate(typeof(EmptyPage));
+
+        if (isViewerDestination && openViewerInSecondaryWindow)
+        {
+            await _secondaryWindowService.OpenViewerAsync(destinationPageName, destinationParameters);
+            return NavigationResult.Success;
+        }
+
+        return openViewerInPrimaryWindow ? viewerResult : contentResult;
+    }
+
+    async Task<INavigationResult> NavigateContentPageWithBackStackAsync(
+        string pageName,
+        INavigationParameters parameters,
+        List<(Type PageType, INavigationParameters Parameters)> backStack)
+    {
+        _pendingNavigationBackStack = backStack;
+        try
+        {
+            return await _messenger.NavigateAsync(pageName, parameters);
+        }
+        finally
+        {
+            _pendingNavigationBackStack = null;
+        }
+    }
+
+    async Task<bool> IsWithinRegisteredFolderAsync(IStorageItem storageItem)
+    {
+        var targetFolderPath = storageItem is StorageFolder
+            ? storageItem.Path
+            : Path.GetDirectoryName(storageItem.Path);
+        return !string.IsNullOrEmpty(targetFolderPath)
+            && await GetRegisteredFolderAncestorAsync(targetFolderPath) is not null;
+    }
+
+    async Task<StorageFolder?> GetRegisteredFolderAncestorAsync(string targetFolderPath)
+    {
+        var sourceStorageItemsRepository = _vm.SourceStorageItemsRepository;
+        var registeredEntries = sourceStorageItemsRepository.GetParsistantItemsFromCache()
+            .Where(entry => !string.IsNullOrEmpty(entry.Path)
+                && IsSameOrDescendantPath(targetFolderPath, entry.Path))
+            .OrderByDescending(entry => entry.Path.Length)
+            .ToArray();
+
+        foreach (var entry in registeredEntries)
+        {
+            if (await sourceStorageItemsRepository.TryGetStorageItemFromPath(entry.Path) is StorageFolder folder
+                && IsSameOrDescendantPath(targetFolderPath, folder.Path))
+            {
+                return folder;
+            }
+        }
+
+        return null;
+    }
+
+    async Task<List<(StorageFolder Folder, string PageName)>> GetRegisteredFolderRouteAsync(IStorageItem storageItem)
+    {
+        var targetFolderPath = storageItem is StorageFolder
+            ? storageItem.Path
+            : Path.GetDirectoryName(storageItem.Path);
+        if (string.IsNullOrEmpty(targetFolderPath))
+        {
+            return new List<(StorageFolder, string)>();
+        }
+
+        var sourceStorageItemsRepository = _vm.SourceStorageItemsRepository;
+        var registeredRoot = await GetRegisteredFolderAncestorAsync(targetFolderPath);
+        if (registeredRoot is null)
+        {
+            return new List<(StorageFolder, string)>();
+        }
+
+        var folderPaths = new List<string>();
+        var currentPath = targetFolderPath;
+        while (true)
+        {
+            folderPaths.Add(currentPath);
+            if (string.Equals(currentPath, registeredRoot.Path, StringComparison.OrdinalIgnoreCase))
+            {
+                break;
+            }
+
+            var parentPath = Path.GetDirectoryName(currentPath);
+            if (string.IsNullOrEmpty(parentPath) || !IsSameOrDescendantPath(parentPath, registeredRoot.Path))
+            {
+                return new List<(StorageFolder, string)>();
+            }
+
+            currentPath = parentPath;
+        }
+        folderPaths.Reverse();
+
+        var folderContainerTypeManager = Ioc.Default.GetRequiredService<FolderContainerTypeManager>();
+        var route = new List<(StorageFolder, string)>(folderPaths.Count);
+        foreach (var path in folderPaths)
+        {
+            var folder = string.Equals(path, registeredRoot.Path, StringComparison.OrdinalIgnoreCase)
+                ? registeredRoot
+                : await sourceStorageItemsRepository.TryGetStorageItemFromPath(path) as StorageFolder;
+            if (folder is null)
+            {
+                return new List<(StorageFolder, string)>();
+            }
+
+            var containerType = await folderContainerTypeManager.GetFolderContainerTypeWithCacheAsync(folder, CancellationToken.None);
+            var pageName = containerType == FolderContainerType.OnlyImages
+                ? nameof(ImageListupPage)
+                : nameof(FolderListupPage);
+            route.Add((folder, pageName));
+        }
+
+        return route;
+    }
+
+    static bool IsSameOrDescendantPath(string path, string parentPath)
+    {
+        if (string.Equals(path, parentPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var normalizedParentPath = parentPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var parentPathPrefix = normalizedParentPath + Path.DirectorySeparatorChar;
+        return path.StartsWith(parentPathPrefix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    static NavigationParameters CreateStorageItemNavigationParameters(string path)
+    {
+        return new NavigationParameters((PageNavigationConstants.GeneralPathKey, Uri.EscapeDataString(path)));
     }
 
     // デッドロックを防ぐために常にFireAndForgetで実行させる
@@ -1689,7 +1918,16 @@ public sealed partial class AppShell : UserControl
                 }
 
                 var folders = dropItems.OfType<StorageFolder>().ToList();
-                if (folders.Count > 0)
+                var foldersRequiringConfirmation = new List<StorageFolder>();
+                foreach (var folder in folders)
+                {
+                    if (!await _this.IsWithinRegisteredFolderAsync(folder))
+                    {
+                        foldersRequiringConfirmation.Add(folder);
+                    }
+                }
+
+                if (foldersRequiringConfirmation.Count > 0)
                 {
                     var dialog = new ContentDialog
                     {
@@ -1699,7 +1937,7 @@ public sealed partial class AppShell : UserControl
                             MaxHeight = 200,
                             Content = new TextBlock
                             {
-                                Text = string.Join(Environment.NewLine, folders.Select(folder => folder.Path)),
+                                Text = string.Join(Environment.NewLine, foldersRequiringConfirmation.Select(folder => folder.Path)),
                                 TextWrapping = TextWrapping.Wrap,
                             },
                         },
@@ -1713,7 +1951,7 @@ public sealed partial class AppShell : UserControl
 
                     if (result == ContentDialogResult.Secondary)
                     {
-                        foreach (var folder in folders)
+                        foreach (var folder in foldersRequiringConfirmation)
                         {
                             if (!_this._vm.SourceStorageItemsRepository.GetParsistantItemsFromCache()
                                 .Any(entry => entry.Path == folder.Path))
@@ -1774,22 +2012,9 @@ public sealed partial class AppShell : UserControl
                     }
                     if (!string.IsNullOrEmpty(pageName))
                     {
-                        if (isListupPage)
-                        {
-                            if (_this.IsOpenWithViewerPageType(_this.ViewerFrame.Content?.GetType()))
-                            {
-                                _this.ViewerFrame.Navigate(typeof(EmptyPage));
-                            }
-                            await _messenger.NavigateAsync(pageName, new NavigationParameters((PageNavigationConstants.GeneralPathKey, openStorageItem.Path)));
-                        }
-                        else if (!_this._viewerSettings.IsViewerOpenWithSecondaryWindow)
-                        {
-                            await _messenger.NavigateAsync(pageName, new NavigationParameters((PageNavigationConstants.GeneralPathKey, openStorageItem.Path)));
-                        }
-                        else
-                        {
-                            await _this._secondaryWindowService.OpenViewerAsync(pageName, new NavigationParameters((PageNavigationConstants.GeneralPathKey, openStorageItem.Path)));
-                        }
+                        var openViewerInSecondaryWindow = !isListupPage
+                            && _this._viewerSettings.IsViewerOpenWithSecondaryWindow;
+                        await _this.NavigateOpenedStorageItemAsync(openStorageItem, pageName, openViewerInSecondaryWindow);
 
                     }
                 }
