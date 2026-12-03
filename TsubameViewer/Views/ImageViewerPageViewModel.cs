@@ -692,6 +692,9 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
             })
             .AddTo(ref db);
 
+        _messenger.Unregister<AlbamItemAddedMessage>(this);
+        _messenger.Unregister<AlbamItemRemovedMessage>(this);
+
         _messenger.Register<AlbamItemAddedMessage>(this, (r, m) =>
         {
             var (albamId, path, itemType) = m.Value;

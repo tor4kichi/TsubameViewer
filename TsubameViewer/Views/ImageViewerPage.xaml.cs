@@ -643,6 +643,7 @@ public sealed partial class ImageViewerPage : Page, ITitlebarContentAware
 
         KeyDown += ImageViewerPage_KeyDown;
 
+        _messenger.Unregister<BackNavigationRequestingMessage>(this);
         _messenger.Register<BackNavigationRequestingMessage>(this, (r, m) => 
         {
             if (IsOpenBottomMenu)

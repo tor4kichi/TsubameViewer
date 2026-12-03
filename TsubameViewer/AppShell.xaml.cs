@@ -1774,7 +1774,15 @@ public sealed partial class AppShell : UserControl
                     }
                     if (!string.IsNullOrEmpty(pageName))
                     {
-                        if (!_this._viewerSettings.IsViewerOpenWithSecondaryWindow)
+                        if (isListupPage)
+                        {
+                            if (_this.IsOpenWithViewerPageType(_this.ViewerFrame.Content?.GetType()))
+                            {
+                                _this.ViewerFrame.Navigate(typeof(EmptyPage));
+                            }
+                            await _messenger.NavigateAsync(pageName, new NavigationParameters((PageNavigationConstants.GeneralPathKey, openStorageItem.Path)));
+                        }
+                        else if (!_this._viewerSettings.IsViewerOpenWithSecondaryWindow)
                         {
                             await _messenger.NavigateAsync(pageName, new NavigationParameters((PageNavigationConstants.GeneralPathKey, openStorageItem.Path)));
                         }
