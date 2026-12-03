@@ -36,6 +36,7 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
 
     public StorageItemMenuFlyout()
     {
+        InitializeComponent();
         Opening += StorageItemMenuFlyout_Opening;
     }
 
@@ -43,7 +44,6 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
     {
         if (_isInitialized) { return; }
 
-        InitializeComponent();
         OpenListupItem.Command = Ioc.Default.GetService<OpenSecondaryListupCommand>();
         OpenViewerItem.Command = Ioc.Default.GetService<OpenImageViewerCommand>();
         OpenViewerItemWithSecondaryWindow.Command = Ioc.Default.GetService<OpenViewerWithSecondaryWindowCommand>();
