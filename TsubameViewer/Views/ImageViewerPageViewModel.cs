@@ -170,7 +170,7 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
         private set { SetProperty(ref _page2Favorite, value); }
     }
 
-    private IImageSource[] _currentDisplayImageSources;
+    private IImageSource[] _currentDisplayImageSources = new IImageSource[2];
     public IImageSource[] CurrentDisplayImageSources
     {
         get => _currentDisplayImageSources;
@@ -657,7 +657,6 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
                     var imageSources = GetSourceImages();
                     UpdateDisplayName(imageSources);
 
-                    _currentDisplayImageSources ??= new IImageSource[2];
                     if (imageSources.Length == 1)
                     {
                         var firstImage = imageSources[0];
