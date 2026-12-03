@@ -1680,6 +1680,14 @@ public sealed partial class AppShell : UserControl
                 if (!e.DataView.Contains(StandardDataFormats.StorageItems)) { return; }
 
                 var dropItems = await e.DataView.GetStorageItemsAsync();
+                var isAllAcceptableItem = dropItems.Count > 0 && dropItems.All(item => item is StorageFolder
+                    || (item is StorageFile file && string.IsNullOrEmpty(file.Path) is false && SupportedFileTypesHelper.IsSupportedFileExtension(file.FileType))
+                    );
+                if (isAllAcceptableItem)
+                {
+                    await ApplicationViewSwitcher.TryShowAsStandaloneAsync(ApplicationView.GetForCurrentView().Id);
+                }
+
                 var folders = dropItems.OfType<StorageFolder>().ToList();
                 if (folders.Count > 0)
                 {
