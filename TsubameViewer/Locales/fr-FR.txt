@@ -32,6 +32,7 @@ AddNewFolder = Ajouter un dossier
 AddFolderToAppMenu = Ajouter au menu de l'application
 FolderAddedToAppMenu = {0} est enregistré dans le menu de l'application
 DropFoldersOpenTitle = Ouvrir les dossiers déposés ?
+DropFoldersRegisterTitle = Ajouter les dossiers déposés au menu de l'application ?
 DropFoldersRegisterToAppMenu = Ajouter au menu de l'application
 Import = Importer
 RefreshLatest = Actualiser la page

@@ -32,6 +32,7 @@ AddNewFolder = Add Folder
 AddFolderToAppMenu = Add to app menu
 FolderAddedToAppMenu = {0} is registered in the app menu
 DropFoldersOpenTitle = Open the dropped folders?
+DropFoldersRegisterTitle = Register the dropped folders in the app menu?
 DropFoldersRegisterToAppMenu = Register in the app menu
 Import = Import
 RefreshLatest = Refresh page

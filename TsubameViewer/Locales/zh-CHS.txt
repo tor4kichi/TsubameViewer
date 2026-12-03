@@ -32,6 +32,7 @@ AddNewFolder = 新增文件夹
 AddFolderToAppMenu = 添加到应用菜单
 FolderAddedToAppMenu = {0} 已添加到应用菜单
 DropFoldersOpenTitle = 要打开拖放的文件夹吗？
+DropFoldersRegisterTitle = 要将拖放的文件夹添加到应用菜单吗？
 DropFoldersRegisterToAppMenu = 添加到应用菜单
 Import = 导入
 RefreshLatest = 刷新页面

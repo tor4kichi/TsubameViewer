@@ -17,6 +17,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using TsubameViewer.Core.Contracts.Services;
+using TsubameViewer.Core.Models;
 using TsubameViewer.Core.Models.Albam;
 using TsubameViewer.Core.Models.FolderItemListing;
 using TsubameViewer.Core.Models.ImageViewer;
@@ -127,6 +128,7 @@ public sealed partial class SourceStorageItemsPageViewModel
     private readonly AlbamCreateCommand _albamCreateCommand;
     private readonly FolderContainerTypeManager _folderContainerTypeManager;
     private readonly DisplaySettingsByPathRepository _displaySettingsByPathRepository;
+    private readonly OpenFolderItemCommand _openFolderItemCommand;
     private readonly Core.AsyncLock _tempItemsLock = new();
     private int _tempItemsVersion;
     public ApplicationSettings ApplicationSettings { get; }
@@ -145,7 +147,8 @@ public sealed partial class SourceStorageItemsPageViewModel
         AlbamCreateCommand albamCreateCommand,
         FolderContainerTypeManager folderContainerTypeManager,
         DisplaySettingsByPathRepository displaySettingsByPathRepository,
-        ApplicationSettings applicationSettings
+        ApplicationSettings applicationSettings,
+        OpenFolderItemCommand openFolderItemCommand
         )
     {
         Folders = new ObservableCollection<IStorageItemViewModel>();
@@ -158,6 +161,7 @@ public sealed partial class SourceStorageItemsPageViewModel
         _folderContainerTypeManager = folderContainerTypeManager;
         _displaySettingsByPathRepository = displaySettingsByPathRepository;
         ApplicationSettings = applicationSettings;
+        _openFolderItemCommand = openFolderItemCommand;
         _bookmarkManager = bookmarkManager;
         _albamRepository = albamRepository;
         _thumbnailManager = thumbnailManager;
@@ -440,11 +444,15 @@ public sealed partial class SourceStorageItemsPageViewModel
 
         if (parameter is IImageSource imageSource)
         {
-            var folder = ((StorageItemImageSource)imageSource).StorageItem;
-            var parentSettings = _displaySettingsByPathRepository.GetFileParentSettingsUpStreamToRoot(folder.Path);
-            var imagesFolderOpenMode = parentSettings?.ChildImagesFolderOpenMode ?? DisplaySettingsByPathRepository.DefaultChildImagesFolderOpenMode;
             var parameters = PageTransitionHelper.CreatePageParameter(imageSource);
-            var result = await _messenger.NavigateAsync(nameof(FolderListupPage), parameters);
+            if (imageSource.StorageItemToStorageItemTypesWithFlattenAlbamItem() == Core.Models.StorageItemTypes.Folder)
+            {
+                var result = await _messenger.NavigateAsync(nameof(FolderListupPage), parameters);
+            }
+            else if (_openFolderItemCommand.CanExecute(parameter))
+            {
+                _openFolderItemCommand.Execute(parameter);
+            }
         }
     }
 }

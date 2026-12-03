@@ -678,6 +678,17 @@ sealed partial class App : Application
 
     static async Task<INavigationResult> FileActivatedNavigationAsync(FileActivatedEventArgs args)
     {
+        var imageFileCount = 0;
+        foreach (var item in args.Files)
+        {
+            if (item is StorageFile file
+                && SupportedFileTypesHelper.IsSupportedImageFileExtension(file.FileType)
+                && ++imageFileCount > 1)
+            {
+                return NavigationResult.Failed();
+            }
+        }
+
         // 渡されたストレージアイテムをアプリ内部の管理ファイル・フォルダとして登録する
         var sourceStroageItemsRepo = Ioc.Default.GetRequiredService<SourceStorageItemsRepository>();
         IStorageItem? firstItem = null;

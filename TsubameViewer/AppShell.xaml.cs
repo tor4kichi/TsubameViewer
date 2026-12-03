@@ -1221,7 +1221,7 @@ public sealed partial class AppShell : UserControl
         }            
     }
 
-    async Task ResetNavigationAsync()
+    async Task ResetNavigationAsync(INavigationParameters? navigationParameters = null)
     {
         ViewerFrame.Navigate(typeof(EmptyPage));
         ThirdaryFrame.Navigate(typeof(EmptyPage));
@@ -1232,7 +1232,14 @@ public sealed partial class AppShell : UserControl
         ContentFrame.ForwardStack.Clear();
         _isForgetNavigationRequested = false;
 
-        await _messenger.NavigateAsync(HomePageName);
+        if (navigationParameters is null)
+        {
+            await _messenger.NavigateAsync(HomePageName);
+        }
+        else
+        {
+            await _messenger.NavigateAsync(HomePageName, navigationParameters);
+        }
         SaveNaviagtionParameters().FireAndForgetSafe();
     }
 
@@ -1931,6 +1938,14 @@ public sealed partial class AppShell : UserControl
                 if (e.DataView.Contains(StandardDataFormats.StorageItems))
                 {
                     var items = await e.DataView.GetStorageItemsAsync();
+                    var imageFileCount = items.OfType<StorageFile>()
+                        .Count(file => SupportedFileTypesHelper.IsSupportedImageFileExtension(file.FileType));
+                    if (imageFileCount > 1)
+                    {
+                        e.AcceptedOperation = DataPackageOperation.None;
+                        return;
+                    }
+
                     var isAllAcceptableItem = items.All(item => item is StorageFolder
                         || (item is StorageFile file && string.IsNullOrEmpty(file.Path) is false && SupportedFileTypesHelper.IsSupportedFileExtension(file.FileType))
                         );
@@ -1975,7 +1990,31 @@ public sealed partial class AppShell : UserControl
                     }
                 }
 
-                if (foldersRequiringConfirmation.Count > 0)
+                var shouldRegisterFolders = false;
+                if (folders.Count > 1)
+                {
+                    var dialogContent = new StackPanel();
+                    dialogContent.Children.Add(new ScrollViewer
+                    {
+                        MaxHeight = 200,
+                        Content = new TextBlock
+                        {
+                            Text = string.Join(Environment.NewLine, folders.Select(folder => folder.Path)),
+                            TextWrapping = TextWrapping.Wrap,
+                        },
+                    });
+
+                    var dialog = new ContentDialog
+                    {
+                        Title = "DropFoldersRegisterTitle".Translate(),
+                        Content = dialogContent,
+                        PrimaryButtonText = "DropFoldersRegisterToAppMenu".Translate(),
+                        CloseButtonText = "Cancel".Translate(),
+                        DefaultButton = ContentDialogButton.Primary,
+                    };
+                    shouldRegisterFolders = await dialog.ShowAsync() == ContentDialogResult.Primary;
+                }
+                else if (foldersRequiringConfirmation.Count > 0)
                 {
                     var registerFoldersCheckBox = new CheckBox
                     {
@@ -2005,24 +2044,39 @@ public sealed partial class AppShell : UserControl
                     };
                     if (await dialog.ShowAsync() != ContentDialogResult.Primary) { return; }
 
-                    if (registerFoldersCheckBox.IsChecked is true)
+                    shouldRegisterFolders = registerFoldersCheckBox.IsChecked is true;
+                }
+
+                if (shouldRegisterFolders)
+                {
+                    foreach (var folder in foldersRequiringConfirmation)
                     {
-                        foreach (var folder in foldersRequiringConfirmation)
+                        if (!_this._vm.SourceStorageItemsRepository.GetParsistantItemsFromCache()
+                            .Any(entry => entry.Path == folder.Path))
                         {
-                            if (!_this._vm.SourceStorageItemsRepository.GetParsistantItemsFromCache()
-                                .Any(entry => entry.Path == folder.Path))
-                            {
-                                await _this._vm.SourceStorageItemsRepository.AddItemPersistantAsync(folder, SourceOriginConstants.DragAndDrop);
-                            }
+                            await _this._vm.SourceStorageItemsRepository.AddItemPersistantAsync(folder, SourceOriginConstants.DragAndDrop);
                         }
                     }
                 }
+
+                if (folders.Count > 1) { return; }
 
                 foreach (var storageItem in dropItems)
                 {
                     token = await _this._vm.SourceStorageItemsRepository.AddFileTemporaryAsync(storageItem, SourceOriginConstants.DragAndDrop);
 
                     openStorageItem = storageItem;
+                }
+
+                if (folders.Count == 0
+                    && dropItems.Count > 1
+                    && dropItems.All(item => item is StorageFile file
+                        && (SupportedFileTypesHelper.IsSupportedImageFileExtension(file.FileType)
+                            || SupportedFileTypesHelper.IsSupportedArchiveFileExtension(file.FileType))))
+                {
+                    await _this.ResetNavigationAsync(new NavigationParameters(
+                        (SourceStorageItemsPage.ShowAccessHistoryParameterKey, true)));
+                    return;
                 }
 
                 if (folders.Count > 0)

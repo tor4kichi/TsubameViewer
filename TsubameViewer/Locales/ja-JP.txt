@@ -32,6 +32,7 @@ AddNewFolder = フォルダを追加
 AddFolderToAppMenu = アプリのメニューに登録
 FolderAddedToAppMenu = {0} はアプリのメニューに登録されています
 DropFoldersOpenTitle = ドロップしたフォルダを開きますか？
+DropFoldersRegisterTitle = ドロップしたフォルダをアプリのメニューに登録しますか？
 DropFoldersRegisterToAppMenu = アプリのメニューに登録する
 Import = インポート
 RefreshLatest = ページを更新

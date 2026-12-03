@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 using TsubameViewer.Core;
 using TsubameViewer.Core.Models;
 using TsubameViewer.Core.Models.ImageViewer.ImageSource;
+using TsubameViewer.Services.Navigation;
 using TsubameViewer.ViewModels;
 using TsubameViewer.ViewModels.PageNavigation;
 using TsubameViewer.Views.Helpers;
@@ -36,6 +37,8 @@ namespace TsubameViewer.Views;
 
 public sealed partial class SourceStorageItemsPage : Page, ITitlebarContentAware
 {
+    public const string ShowAccessHistoryParameterKey = nameof(ShowAccessHistoryParameterKey);
+
     public DataTemplate? GetContent()
     {
         return TitlebarContent;
@@ -124,7 +127,14 @@ public sealed partial class SourceStorageItemsPage : Page, ITitlebarContentAware
         _navigationCt = this.GetCancellationTokenOnNavigatingFrom();
         _isFirstItem = true;
 
-        if (MyPivot.SelectedIndex == 1)
+        if (e.Parameter is INavigationParameters parameters
+            && parameters.TryGetValue(ShowAccessHistoryParameterKey, out bool showAccessHistory)
+            && showAccessHistory
+            && MyPivot.SelectedIndex != 1)
+        {
+            MyPivot.SelectedIndex = 1;
+        }
+        else if (MyPivot.SelectedIndex == 1)
         {
             _vm.OpenTempItems();
         }
