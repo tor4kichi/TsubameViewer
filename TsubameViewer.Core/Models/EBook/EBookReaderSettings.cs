@@ -71,7 +71,7 @@ public sealed class EBookReaderSettings : FlagsRepositoryBase
 {
     public static double DefaultRootFontSizeInPixel = 14.0;
     public static double DefaultLetterSpacingInPixel = 0.0;
-    public static double DefaultLineHeightInNoUnit = 1.5;
+    public static double DefaultLineHeightInNoUnit = 1.2;
     public static double DefaultRubySizeInPixel = 9.0;
 
 

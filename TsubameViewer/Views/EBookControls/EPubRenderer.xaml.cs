@@ -3,6 +3,7 @@ using R3.Extensions;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -300,7 +301,9 @@ public sealed partial class EPubRenderer : UserControl
 
         sb.Append("body, p, span, strong, small, h1, h2, h3, h4, h5, h6{");
         sb.Append($"letter-spacing: {LetterSpacingInPixel}px !important;");
-        sb.Append($"line-height: {LineHeightInNoUnit} !important;");
+        var lineHeight = LineHeightInNoUnit.ToString(CultureInfo.InvariantCulture);
+        var rubyFontSize = RubyFontSizeInPixel.ToString(CultureInfo.InvariantCulture);
+        sb.Append($"line-height: calc({lineHeight}em + {rubyFontSize}px) !important;");
         if (ContentsFontFamily != null)
         {
             sb.Append($"font-family: \"{ContentsFontFamily}\" !important;");
@@ -369,8 +372,12 @@ public sealed partial class EPubRenderer : UserControl
         }
 
 
+        sb.Append("ruby {");
+        sb.Append($"line-height: {lineHeight}em !important;");
+        sb.Append("}");
+
         sb.Append("rt {");
-        sb.Append($"font-size: {RubyFontSizeInPixel}px !important;");
+        sb.Append($"font-size: {rubyFontSize}px !important;");
         if (RubyFontFamily != null)
         {
             sb.Append($"font-family: \"{RubyFontFamily}\" !important;");
