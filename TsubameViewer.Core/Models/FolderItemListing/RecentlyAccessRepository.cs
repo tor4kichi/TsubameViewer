@@ -82,7 +82,12 @@ public sealed class RecentlyAccessRepository
 
     void ILaunchTimeMaintenance.Maintenance()
     {
-        MaintenanceRecordLimit(MaxRecordCount);
+        TrimToMaxRecordCount();
+    }
+
+    public int TrimToMaxRecordCount()
+    {
+        return MaintenanceRecordLimit(MaxRecordCount);
     }
 
 
@@ -91,7 +96,7 @@ public sealed class RecentlyAccessRepository
         var count = _collection.Count();
         if (count > limit)
         {
-            int deleteCount = limit - count;
+            int deleteCount = count - limit;
             foreach (var deleteItem in _collection.Query().OrderBy(x => x.LastAccess).Limit(deleteCount).ToArray())
             {
                 _collection.Delete(deleteItem.Path);

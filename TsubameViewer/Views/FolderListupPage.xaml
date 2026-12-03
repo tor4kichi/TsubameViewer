@@ -27,6 +27,11 @@
       Loaded="FolderListupPage_Loaded"
       Unloaded="FolderListupPage_Unloaded">
   <Page.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ms-appx:///Styles/SettingsControlStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
     <DataTemplate x:Name="TitlebarContent"
                   x:DataType="vm:FolderListupPageViewModel">
       <uwpControls:DockPanel>
@@ -94,6 +99,7 @@
 
       </uwpControls:DockPanel>
     </DataTemplate>
+    </ResourceDictionary>
   </Page.Resources>
   <Grid >
 

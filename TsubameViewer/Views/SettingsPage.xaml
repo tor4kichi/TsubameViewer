@@ -16,6 +16,11 @@
       mc:Ignorable="d"
       >
   <Page.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ms-appx:///Styles/SettingsControlStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
     <DataTemplate x:Name="TitlebarContent"
                   x:DataType="vm:SettingsPageViewModel">
       <StackPanel Orientation="Horizontal"
@@ -272,6 +277,7 @@
       </StackPanel>
     </Flyout>
 
+    </ResourceDictionary>
   </Page.Resources>
 
   <Grid x:Name="SettingsRoot"

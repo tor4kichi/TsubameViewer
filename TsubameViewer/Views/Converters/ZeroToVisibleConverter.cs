@@ -29,6 +29,79 @@ internal class ZeroToVisibleConverter : IValueConverter
     }
 }
 
+internal sealed class BoolToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language)
+    {
+        return value is bool boolValue && boolValue ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language)
+    {
+        return Equals(value, Visibility.Visible);
+    }
+}
+
+internal sealed class BoolToValueConverter : IValueConverter
+{
+    public object TrueValue { get; set; }
+    public object FalseValue { get; set; }
+
+    public object Convert(object value, Type targetType, object parameter, string language)
+    {
+        var boolValue = value is bool valueAsBool && valueAsBool;
+        if (bool.TryParse(parameter?.ToString(), out var invert) && invert)
+        {
+            boolValue = !boolValue;
+        }
+
+        return boolValue ? TrueValue : FalseValue;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language)
+    {
+        var boolValue = Equals(value, TrueValue);
+        if (bool.TryParse(parameter?.ToString(), out var invert) && invert)
+        {
+            boolValue = !boolValue;
+        }
+
+        return boolValue;
+    }
+}
+
+internal sealed class EmptyStringToValueConverter : IValueConverter
+{
+    public object EmptyValue { get; set; }
+    public object NotEmptyValue { get; set; }
+
+    public object Convert(object value, Type targetType, object parameter, string language)
+    {
+        return value is string stringValue && stringValue.Length > 0 ? NotEmptyValue : EmptyValue;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language)
+    {
+        return Equals(value, NotEmptyValue);
+    }
+}
+
+internal sealed class NullToValueConverter : IValueConverter
+{
+    public object NullValue { get; set; }
+    public object NotNullValue { get; set; }
+
+    public object Convert(object value, Type targetType, object parameter, string language)
+    {
+        return value == null ? NullValue : NotNullValue;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language)
+    {
+        return Equals(value, NotNullValue);
+    }
+}
+
 internal class NotZeroToVisibleConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)

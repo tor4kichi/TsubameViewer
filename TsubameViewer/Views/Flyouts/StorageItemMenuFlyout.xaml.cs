@@ -32,11 +32,18 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
 {
     public bool IsRootPage { get; set; } = false;
     public bool IsAccessHistory { get; set; } = false;
+    bool _isInitialized;
 
     public StorageItemMenuFlyout()
     {
-        this.InitializeComponent();
+        Opening += StorageItemMenuFlyout_Opening;
+    }
 
+    void StorageItemMenuFlyout_Opening(object sender, object e)
+    {
+        if (_isInitialized) { return; }
+
+        InitializeComponent();
         OpenListupItem.Command = Ioc.Default.GetService<OpenSecondaryListupCommand>();
         OpenViewerItem.Command = Ioc.Default.GetService<OpenImageViewerCommand>();
         OpenViewerItemWithSecondaryWindow.Command = Ioc.Default.GetService<OpenViewerWithSecondaryWindowCommand>();
@@ -52,18 +59,15 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
         OpenWithExplorerItem.Command = Ioc.Default.GetService<OpenWithExplorerCommand>();
         SelectedItems_OpenWithExplorerItem.Command = OpenWithExplorerItem.Command;
         OpenWithExternalAppMenuItem.Command = Ioc.Default.GetService<OpenWithExternalApplicationCommand>();
-        _secondaryTileManager = Ioc.Default.GetRequiredService<ISecondaryTileManager>();
-        _favoriteAlbam = Ioc.Default.GetRequiredService<FavoriteAlbam>();
-        _albamRepository = Ioc.Default.GetRequiredService<AlbamRepository>();
-        _bookmarkRepository = Ioc.Default.GetRequiredService<LocalBookmarkRepository>();
         ToggleReadingFinishedStateItem.Command = ToggleReadingFinishedStateCommand;
         ToggleFavoriteMenuItem.Command = Ioc.Default.GetRequiredService<FavoriteToggleCommand>(); 
+
+        _isInitialized = true;
     }
 
-    readonly ISecondaryTileManager _secondaryTileManager;
-    readonly FavoriteAlbam _favoriteAlbam;
-    readonly AlbamRepository _albamRepository;
-    readonly LocalBookmarkRepository _bookmarkRepository;
+    readonly Lazy<ISecondaryTileManager> _secondaryTileManager = new(() => Ioc.Default.GetRequiredService<ISecondaryTileManager>());
+    readonly Lazy<FavoriteAlbam> _favoriteAlbam = new(() => Ioc.Default.GetRequiredService<FavoriteAlbam>());
+    readonly Lazy<LocalBookmarkRepository> _bookmarkRepository = new(() => Ioc.Default.GetRequiredService<LocalBookmarkRepository>());
     bool _isAddingFolderToAppMenu;
 
     static bool IsFolderRegistered(SourceStorageItemsRepository repository, string path)
@@ -107,7 +111,7 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
         {
             SelectItemsSubItem.Visibility = Visibility.Visible;
             SelectedItems_AddFavariteImageMenuItem.CommandParameter = selection.SelectedItems;
-            SelectedItems_AddFavariteImageMenuItem.Text = selection.SelectedItems.All(x => _favoriteAlbam.IsFavorite(x.Path))
+            SelectedItems_AddFavariteImageMenuItem.Text = selection.SelectedItems.All(x => _favoriteAlbam.Value.IsFavorite(x.Path))
                 ? "Favorite_RemoveItem".Translate()
                 : "Favorite_AddItem".Translate();
 
@@ -143,7 +147,7 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
 
             if (itemVM.Path is not null)
             {
-                bool isExistTile = _secondaryTileManager.ExistTile(itemVM.Path);
+                bool isExistTile = _secondaryTileManager.Value.ExistTile(itemVM.Path);
                 AddSecondaryTile.CommandParameter = itemVM;
                 AddSecondaryTile.Visibility = isExistTile.FalseToVisible();
 
@@ -285,7 +289,7 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
             .TrueToVisible()
             ;
 
-        var isFav = _favoriteAlbam.IsFavorite(itemVM.Path);
+        var isFav = _favoriteAlbam.Value.IsFavorite(itemVM.Path);
         ToggleFavoriteMenuItem.Text = isFav
             ? "Favorite_RemoveItem".Translate()
             : "Favorite_AddItem".Translate();
@@ -345,7 +349,7 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
 
         if (itemVM.Type is Core.Models.StorageItemTypes.Archive or Core.Models.StorageItemTypes.EBook or Core.Models.StorageItemTypes.Movie)
         {
-            var facade = _bookmarkRepository.GetBookmarkFacade(itemVM.Path);
+            var facade = _bookmarkRepository.Value.GetBookmarkFacade(itemVM.Path);
             ToggleReadingFinishedStateItem.CommandParameter = itemVM;
             ToggleReadingFinishedStateItem.Text = facade.IsFinishedReading
                 ? "ReadingState_ToggleToUnfinished".Translate()
@@ -398,7 +402,7 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
     {
         if (itemVM == null) { return; }
 
-        var facade = _bookmarkRepository.GetBookmarkFacade(itemVM.Path);
+        var facade = _bookmarkRepository.Value.GetBookmarkFacade(itemVM.Path);
         facade.IsFinishedReading = !facade.IsFinishedReading;
         itemVM.UpdateLastReadPosition();
         Ioc.Default.GetRequiredService<IMessenger>().SendShowTextNotificationMessage(facade.IsFinishedReading

@@ -47,6 +47,11 @@
   <!-- その定数自体は Models.Domain/FolderItemListing/ListingImageConstants.cs で定義している -->
 
   <Page.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ms-appx:///Styles/SettingsControlStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
 
     <DataTemplate x:Name="TitlebarContent"
                   x:DataType="vm:ImageListupPageViewModel">
@@ -429,6 +434,7 @@
       </ts:FileDisplayModeTemplateSelector.Large>
     </ts:FileDisplayModeTemplateSelector>
 
+    </ResourceDictionary>
   </Page.Resources>
 
   <Grid>
@@ -731,7 +737,7 @@
                                  Margin="0 0 0 0">
             <StackPanel uwpControls:DockPanel.Dock="Bottom"
                         Orientation="Horizontal"
-                        Visibility="{x:Bind _vm.DisplaySortTypeInheritancePath, Mode=OneWay, Converter={StaticResource StringNotEmptyToBooleanConverter}}">
+                        Visibility="{x:Bind _vm.DisplaySortTypeInheritancePath, Mode=OneWay, Converter={StaticResource StringNotEmptyToVisibleConverter}}">
               <TextBlock Opacity="0.7">
               <Run Text="{i18nExt:Localize Key=Sort_InheritancePath}" />: <Run Text="{x:Bind _vm.DisplaySortTypeInheritancePath, Mode=OneWay}" />
               </TextBlock>

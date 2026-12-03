@@ -28,6 +28,11 @@
       xmlns:win2d="using:Microsoft.Graphics.Canvas.UI.Xaml">
 
   <Page.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ms-appx:///Styles/SimpleThumbSlider.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
     <DataTemplate x:Name="TitlebarContent" 
                   x:DataType="vm:ImageViewerPageViewModel">
       <Grid>
@@ -78,6 +83,7 @@
 
     
     
+    </ResourceDictionary>
   </Page.Resources>
 
   

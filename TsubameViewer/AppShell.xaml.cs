@@ -53,6 +53,7 @@ using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Markup;
+using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Animation;
 using Windows.UI.Xaml.Navigation;
 #nullable enable
@@ -80,6 +81,7 @@ public sealed partial class AppShell : UserControl
     readonly TimeSpan _busyWallDisplayDelayTime = PageNavigationConstants.BusyWallDisplayDelayTime;
     readonly List<object> _footerItemsForTop;
     readonly List<object> _footerItemsForLeft;
+    bool _postStartupMaintenanceScheduled;
 
     Microsoft.UI.Xaml.Controls.NavigationViewPaneDisplayMode ToPaneDisplayMode(bool isAppMenuShowWithLeft)
     {
@@ -95,7 +97,14 @@ public sealed partial class AppShell : UserControl
         ViewerSettings viewerSettings
         )
     {
+#if DEBUG
+        var startupPhase = Stopwatch.StartNew();
+#endif
         this.InitializeComponent();
+#if DEBUG
+        App.LogStartupDuration("AppShell.InitializeComponent", startupPhase.Elapsed);
+        startupPhase.Restart();
+#endif
 
         DataContext = _vm = viewModel;
         _messenger = messenger;
@@ -200,7 +209,9 @@ public sealed partial class AppShell : UserControl
         };
 
 
-        
+#if DEBUG
+        App.LogStartupDuration("AppShell constructor setup", startupPhase.Elapsed);
+#endif
     }
 
     StringBuilder GetAppInfoText()
@@ -226,12 +237,49 @@ public sealed partial class AppShell : UserControl
 
     void AppShell_Loaded(object sender, RoutedEventArgs e)
     {
+        App.LogStartupStage("AppShell.Loaded");
         CoreApplicationViewTitleBar coreTitleBar =
             CoreApplication.GetCurrentView().TitleBar;
         var appView = ApplicationView.GetForCurrentView();
         UpdateTitleBarDisplay(coreTitleBar.IsVisible, appView.IsFullScreenMode);
 
+        if (!_postStartupMaintenanceScheduled)
+        {
+            _postStartupMaintenanceScheduled = true;
+            CompositionTarget.Rendering += AppShell_FirstFrameRendered;
+        }
+
         CheckAppPackageUpdateAsync().FireAndForgetSafe();
+    }
+
+    void AppShell_FirstFrameRendered(object sender, object e)
+    {
+        CompositionTarget.Rendering -= AppShell_FirstFrameRendered;
+        App.LogStartupStage("FirstCompositionFrame");
+
+        bool wasEnqueued = _dispatcherQueue.TryEnqueue(Windows.System.DispatcherQueuePriority.Low, () =>
+        {
+            try
+            {
+#if DEBUG
+                var maintenanceTimer = Stopwatch.StartNew();
+                var removedCount = Ioc.Default.GetRequiredService<RecentlyAccessRepository>().TrimToMaxRecordCount();
+                App.LogStartupDuration("Deferred recent-access maintenance", maintenanceTimer.Elapsed);
+                Debug.WriteLine($"Post-startup maintenance: removed {removedCount} recent-access records");
+#else
+                Ioc.Default.GetRequiredService<RecentlyAccessRepository>().TrimToMaxRecordCount();
+#endif
+            }
+            catch (Exception ex)
+            {
+                App.Current.HandleException(ex);
+            }
+        });
+
+        if (!wasEnqueued)
+        {
+            App.Current.HandleException(new InvalidOperationException("Failed to enqueue post-startup maintenance."));
+        }
     }
 
     public bool NowShowTitlebarInFullScreen

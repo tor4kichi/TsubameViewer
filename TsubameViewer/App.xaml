@@ -5,11 +5,11 @@
   xmlns:win="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:local="using:TsubameViewer"
   xmlns:myConv="using:TsubameViewer.Views.Converters" 
+  xmlns:uwpConv="using:Microsoft.Toolkit.Uwp.UI.Converters"
   xmlns:locale="using:TsubameViewer.Locales" 
   xmlns:ts="using:TsubameViewer.Views.TemplateSelector" 
   xmlns:ss="using:TsubameViewer.Views.StyleSelector"
   xmlns:uwpControls="using:CommunityToolkit.WinUI.Controls" 
-  xmlns:uwpConv="using:Microsoft.Toolkit.Uwp.UI.Converters" 
   xmlns:folderListup="using:TsubameViewer.Views.FolderListup"
   xmlns:muxc="using:Microsoft.UI.Xaml.Controls" 
   xmlns:myFlyouts="using:TsubameViewer.Views.Flyouts"
@@ -21,8 +21,6 @@
       <ResourceDictionary.MergedDictionaries>
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
         <folderListup:FolderListupItemTemplate />
-        <ResourceDictionary Source="Styles/SettingsControlStyles.xaml"/>
-        <ResourceDictionary Source="Styles/SimpleThumbSlider.xaml" />
       </ResourceDictionary.MergedDictionaries>
 
       <ResourceDictionary.ThemeDictionaries>
@@ -115,41 +113,32 @@
       <myConv:DateTimeToStringConverter x:Key="DateTimeToStringConverter" />
 
       <uwpConv:BoolNegationConverter x:Key="BoolNegationConverter" />
-      <uwpConv:BoolToVisibilityConverter x:Key="TrueToVisibleConverter" />
-      <uwpConv:BoolToObjectConverter x:Key="FalseToVisibleConverter">
-        <uwpConv:BoolToObjectConverter.TrueValue>
+      <myConv:BoolToVisibilityConverter x:Key="TrueToVisibleConverter" />
+      <myConv:BoolToValueConverter x:Key="FalseToVisibleConverter">
+        <myConv:BoolToValueConverter.TrueValue>
           <Visibility>Collapsed</Visibility>
-        </uwpConv:BoolToObjectConverter.TrueValue>
-        <uwpConv:BoolToObjectConverter.FalseValue>
+        </myConv:BoolToValueConverter.TrueValue>
+        <myConv:BoolToValueConverter.FalseValue>
           <Visibility>Visible</Visibility>
-        </uwpConv:BoolToObjectConverter.FalseValue>
-      </uwpConv:BoolToObjectConverter>
-      <uwpConv:EmptyStringToObjectConverter x:Key="StringNotEmptyToBooleanConverter">
-        <uwpConv:EmptyStringToObjectConverter.EmptyValue>
+        </myConv:BoolToValueConverter.FalseValue>
+      </myConv:BoolToValueConverter>
+      <myConv:EmptyStringToValueConverter x:Key="StringNotEmptyToBooleanConverter">
+        <myConv:EmptyStringToValueConverter.EmptyValue>
           <x:Boolean>False</x:Boolean>
-        </uwpConv:EmptyStringToObjectConverter.EmptyValue>
-        <uwpConv:EmptyStringToObjectConverter.NotEmptyValue>
+        </myConv:EmptyStringToValueConverter.EmptyValue>
+        <myConv:EmptyStringToValueConverter.NotEmptyValue>
           <x:Boolean>True</x:Boolean>
-        </uwpConv:EmptyStringToObjectConverter.NotEmptyValue>
-      </uwpConv:EmptyStringToObjectConverter>
+        </myConv:EmptyStringToValueConverter.NotEmptyValue>
+      </myConv:EmptyStringToValueConverter>
            
-      <uwpConv:EmptyStringToObjectConverter x:Key="StringNotEmptyToVisibleConverter">
-        <uwpConv:EmptyStringToObjectConverter.EmptyValue>
+      <myConv:EmptyStringToValueConverter x:Key="StringNotEmptyToVisibleConverter">
+        <myConv:EmptyStringToValueConverter.EmptyValue>
           <Visibility>Collapsed</Visibility>
-        </uwpConv:EmptyStringToObjectConverter.EmptyValue>
-        <uwpConv:EmptyStringToObjectConverter.NotEmptyValue>
+        </myConv:EmptyStringToValueConverter.EmptyValue>
+        <myConv:EmptyStringToValueConverter.NotEmptyValue>
           <Visibility>Visible</Visibility>
-        </uwpConv:EmptyStringToObjectConverter.NotEmptyValue>
-      </uwpConv:EmptyStringToObjectConverter>
-
-      <uwpConv:EmptyStringToObjectConverter x:Key="StringEmptyToVisibleConverter">
-        <uwpConv:EmptyStringToObjectConverter.EmptyValue>
-          <Visibility>Visible</Visibility>
-        </uwpConv:EmptyStringToObjectConverter.EmptyValue>
-        <uwpConv:EmptyStringToObjectConverter.NotEmptyValue>
-          <Visibility>Collapsed</Visibility>
-        </uwpConv:EmptyStringToObjectConverter.NotEmptyValue>
-      </uwpConv:EmptyStringToObjectConverter>
+        </myConv:EmptyStringToValueConverter.NotEmptyValue>
+      </myConv:EmptyStringToValueConverter>
       
       <myConv:ColorToBrush x:Key="ColorToBrush" />
       <myConv:NotTransparentColorToBooleanConverter x:Key="NotTransparentColorToBooleanConverter" />
@@ -166,73 +155,32 @@
       <myConv:ZeroToTrueConverter x:Key="ZeroToTrueConverter" />
       <myConv:NotZeroToTrueConverter x:Key="NotZeroToTrueConverter" />
 
-      <uwpConv:EmptyObjectToObjectConverter x:Key="NotNullToTrueConverter">
-        <uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
+      <myConv:NullToValueConverter x:Key="NotNullToTrueConverter">
+        <myConv:NullToValueConverter.NotNullValue>
           <x:Boolean>True</x:Boolean>
-        </uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
-        <uwpConv:EmptyObjectToObjectConverter.EmptyValue>
+        </myConv:NullToValueConverter.NotNullValue>
+        <myConv:NullToValueConverter.NullValue>
           <x:Boolean>False</x:Boolean>
-        </uwpConv:EmptyObjectToObjectConverter.EmptyValue>
-      </uwpConv:EmptyObjectToObjectConverter>
-      <uwpConv:EmptyObjectToObjectConverter x:Key="NullToTrueConverter">
-        <uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
-          <x:Boolean>False</x:Boolean>
-        </uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
-        <uwpConv:EmptyObjectToObjectConverter.EmptyValue>
-          <x:Boolean>True</x:Boolean>
-        </uwpConv:EmptyObjectToObjectConverter.EmptyValue>
-      </uwpConv:EmptyObjectToObjectConverter>
+        </myConv:NullToValueConverter.NullValue>
+      </myConv:NullToValueConverter>
       
-      <uwpConv:EmptyObjectToObjectConverter x:Key="NotNullToDouble1Converter">
-        <uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
-          <x:Double>1</x:Double>
-        </uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
-        <uwpConv:EmptyObjectToObjectConverter.EmptyValue>
-          <x:Double>0</x:Double>
-        </uwpConv:EmptyObjectToObjectConverter.EmptyValue>
-      </uwpConv:EmptyObjectToObjectConverter>
-      <uwpConv:EmptyObjectToObjectConverter x:Key="NullToDouble1Converter">
-        <uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
-          <x:Double>0</x:Double>
-        </uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
-        <uwpConv:EmptyObjectToObjectConverter.EmptyValue>
-          <x:Double>1</x:Double>
-        </uwpConv:EmptyObjectToObjectConverter.EmptyValue>
-      </uwpConv:EmptyObjectToObjectConverter>
-      
-      <uwpConv:EmptyObjectToObjectConverter x:Key="NotNullToVisibleConverter">
-        <uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
+      <myConv:NullToValueConverter x:Key="NotNullToVisibleConverter">
+        <myConv:NullToValueConverter.NotNullValue>
           <Visibility>Visible</Visibility>
-        </uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
-        <uwpConv:EmptyObjectToObjectConverter.EmptyValue>
+        </myConv:NullToValueConverter.NotNullValue>
+        <myConv:NullToValueConverter.NullValue>
           <Visibility>Collapsed</Visibility>
-        </uwpConv:EmptyObjectToObjectConverter.EmptyValue>
-      </uwpConv:EmptyObjectToObjectConverter>
-      <uwpConv:EmptyObjectToObjectConverter x:Key="NullToVisibleConverter">
-        <uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
-          <Visibility>Collapsed</Visibility>
-        </uwpConv:EmptyObjectToObjectConverter.NotEmptyValue>
-        <uwpConv:EmptyObjectToObjectConverter.EmptyValue>
-          <Visibility>Visible</Visibility>
-        </uwpConv:EmptyObjectToObjectConverter.EmptyValue>
-      </uwpConv:EmptyObjectToObjectConverter>
+        </myConv:NullToValueConverter.NullValue>
+      </myConv:NullToValueConverter>
 
-      <uwpConv:BoolToObjectConverter x:Key="TrueToDouble1Converter">
-        <uwpConv:BoolToObjectConverter.TrueValue>
+      <myConv:BoolToValueConverter x:Key="TrueToDouble1Converter">
+        <myConv:BoolToValueConverter.TrueValue>
           <x:Double>1</x:Double>
-        </uwpConv:BoolToObjectConverter.TrueValue>
-        <uwpConv:BoolToObjectConverter.FalseValue>
+        </myConv:BoolToValueConverter.TrueValue>
+        <myConv:BoolToValueConverter.FalseValue>
           <x:Double>0</x:Double>
-        </uwpConv:BoolToObjectConverter.FalseValue>
-      </uwpConv:BoolToObjectConverter>
-      <uwpConv:BoolToObjectConverter x:Key="FalseToDouble1Converter">
-        <uwpConv:BoolToObjectConverter.TrueValue>
-          <x:Double>0</x:Double>
-        </uwpConv:BoolToObjectConverter.TrueValue>
-        <uwpConv:BoolToObjectConverter.FalseValue>
-          <x:Double>1</x:Double>
-        </uwpConv:BoolToObjectConverter.FalseValue>
-      </uwpConv:BoolToObjectConverter>
+        </myConv:BoolToValueConverter.FalseValue>
+      </myConv:BoolToValueConverter>
     </ResourceDictionary>
   </Application.Resources>
 </Application>

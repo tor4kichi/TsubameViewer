@@ -54,6 +54,26 @@ namespace TsubameViewer;
 /// </summary>
 sealed partial class App : Application
 {
+#if DEBUG
+    static readonly Stopwatch _startupStopwatch = Stopwatch.StartNew();
+#endif
+
+    [Conditional("DEBUG")]
+    internal static void LogStartupStage(string stage)
+    {
+#if DEBUG
+        Debug.WriteLine($"Startup: {stage} at {_startupStopwatch.Elapsed}");
+#endif
+    }
+
+    [Conditional("DEBUG")]
+    internal static void LogStartupDuration(string stage, TimeSpan duration)
+    {
+#if DEBUG
+        Debug.WriteLine($"Startup: {stage} took {duration}");
+#endif
+    }
+
     public new static App Current => (App)Application.Current;
 
     public Container Container { get; }
@@ -67,7 +87,14 @@ sealed partial class App : Application
     /// </summary>
     public App()
     {
+#if DEBUG
+        var startupPhase = Stopwatch.StartNew();
+#endif
         this.InitializeComponent();
+#if DEBUG
+        LogStartupDuration("Application.InitializeComponent", startupPhase.Elapsed);
+        startupPhase.Restart();
+#endif
         this.Suspending += OnSuspending;
         UnhandledException += App_UnhandledException;
 
@@ -78,6 +105,10 @@ sealed partial class App : Application
         ConnectedAnimationService.GetForCurrentView().DefaultDuration = TimeSpan.FromMilliseconds(150);
 
         Container = ConfigureService();
+#if DEBUG
+        LogStartupDuration("ConfigureService", startupPhase.Elapsed);
+        startupPhase.Restart();
+#endif
 
 #if DEBUG
         if (System.Diagnostics.Debugger.IsAttached)
@@ -87,6 +118,9 @@ sealed partial class App : Application
 #endif
         // App.xamlで宣言してるコントロール内でローカライズ処理が走るため、それより先に初期化したい
         InitializeLocalization();
+#if DEBUG
+        LogStartupDuration("InitializeLocalization", startupPhase.Elapsed);
+#endif
 
         EnsureFavoriteAlbam.FavoriteAlbamTitle = "FavoriteAlbam".Translate();
         RecentlyAccessRepository.MaxRecordCount = 100;
@@ -194,8 +228,6 @@ sealed partial class App : Application
         container.RegisterMapping<ILaunchTimeMaintenanceAsync, SyncStorageCacheService>(ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
         container.RegisterMapping<ILaunchTimeMaintenance, EnsureFavoriteAlbam>(ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
         
-        container.Register<ILaunchTimeMaintenance, RecentlyAccessRepository>(ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
-
         container.Register<IAsyncMigrater, DropSearchIndexDb>(ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
         container.Register<IAsyncMigrater, DropPathReferenceCountDb>(ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
         container.Register<IAsyncMigrater, DropIgnoreStorageItemDbWhenIdNotString>(ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
@@ -246,6 +278,7 @@ sealed partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        LogStartupStage("OnLaunched");
         var isPrelaunch = args is LaunchActivatedEventArgs launchArgs
                 && launchArgs.PrelaunchActivated;
 
@@ -479,9 +512,20 @@ sealed partial class App : Application
             catch { }
         }
 
+#if DEBUG
+        var startupPhase = Stopwatch.StartNew();
+#endif
         await UpdateMigrationAsync();
+#if DEBUG
+        LogStartupDuration("UpdateMigrationAsync", startupPhase.Elapsed);
+        startupPhase.Restart();
+#endif
 
         await MaintenanceAsync();
+#if DEBUG
+        LogStartupDuration("MaintenanceAsync", startupPhase.Elapsed);
+        startupPhase.Restart();
+#endif
 
         var appView = Windows.UI.ViewManagement.ApplicationView.GetForCurrentView();
         appView.SetDesiredBoundsMode(Windows.UI.ViewManagement.ApplicationViewBoundsMode.UseCoreWindow);
@@ -501,7 +545,11 @@ sealed partial class App : Application
         UpdateFolderItemSizingResourceValues();
 
         Window.Current.Content = Ioc.Default.GetService<AppShell>();
+#if DEBUG
+        LogStartupDuration("AppShell construction", startupPhase.Elapsed);
+#endif
         Window.Current.Activate();
+        LogStartupStage("Window.Activated");
     }
 
     public void UpdateFolderItemSizingResourceValues()
