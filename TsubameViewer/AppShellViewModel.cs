@@ -25,6 +25,7 @@ using TsubameViewer.Views;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.System;
+using Windows.UI.Xaml.Media;
 using ZLinq;
 using static TsubameViewer.Core.Models.SourceFolders.SourceStorageItemsRepository;
 #nullable enable
@@ -45,6 +46,7 @@ public sealed partial class AppShellViewModel
     readonly DispatcherQueue _dispatcherQueue;
     readonly SearchResultsRepository _searchResultsRepository;
     readonly ApplicationSettings _applicationSettings;
+    int _folderSubItemsRefreshPending;
 
     public List<object> HeaderMenuItems { get; }
     public ObservableCollection<object> MenuItems { get;  }
@@ -86,7 +88,7 @@ public sealed partial class AppShellViewModel
             new MenuItemViewModel() { PageType = nameof(Views.HistoryPage), Title = "HistoryPage_Title".Translate(), AccessKey = "3", KeyboardAceseralator = VirtualKey.Number3 },
         ];
         MenuItems = [];
-        RefreshFolderSubItems();    
+        RefreshFolderSubItemsCore();
         IsActive= true;
     }
 
@@ -94,10 +96,7 @@ public sealed partial class AppShellViewModel
 
     void IRecipient<SourceStorageItemRemovedMessage>.Receive(SourceStorageItemRemovedMessage message)
     {
-        if (!_dispatcherQueue.TryEnqueue(RefreshFolderSubItems))
-        {
-            throw new InvalidOperationException("Could not update the app menu after removing a folder.");
-        }
+        RefreshFolderSubItems();
     }
 
     void IRecipient<SourceStorageItemAddedMessage>.Receive(SourceStorageItemAddedMessage message)
@@ -122,19 +121,37 @@ public sealed partial class AppShellViewModel
 
     void IRecipient<SearchPinsChangedMessage>.Receive(SearchPinsChangedMessage message)
     {
-        if (!_dispatcherQueue.TryEnqueue(RefreshFolderSubItems))
-        {
-            throw new InvalidOperationException("Could not update pinned searches.");
-        }
+        RefreshFolderSubItems();
     }
-
 
     public void RefreshFolderSubItems()
     {
-        MenuItems.Clear();
+        if (Interlocked.Exchange(ref _folderSubItemsRefreshPending, 1) != 0)
+        {
+            return;
+        }
+
+        if (!_dispatcherQueue.TryEnqueue(() => CompositionTarget.Rendering += AppShellViewModel_CompositionTargetRendering))
+        {
+            Interlocked.Exchange(ref _folderSubItemsRefreshPending, 0);
+            throw new InvalidOperationException("Could not schedule app menu refresh.");
+        }
+    }
+
+    void AppShellViewModel_CompositionTargetRendering(object sender, object e)
+    {
+        CompositionTarget.Rendering -= AppShellViewModel_CompositionTargetRendering;
+        Interlocked.Exchange(ref _folderSubItemsRefreshPending, 0);
+        RefreshFolderSubItemsCore();
+    }
+
+
+    void RefreshFolderSubItemsCore()
+    {
+        var menuItems = new List<object>();
         foreach (var headerItem in HeaderMenuItems)
         {
-            MenuItems.Add(headerItem);
+            menuItems.Add(headerItem);
         }
 
         var pinnedSearches = _searchResultsRepository.GetPinned();
@@ -153,17 +170,26 @@ public sealed partial class AppShellViewModel
                     Title = $"\"{search.Query}\"",
                 });
             }
-            MenuItems.Add(pinnedSearchesMenu);
+            menuItems.Add(pinnedSearchesMenu);
         }
 
         foreach (var entry in SourceStorageItemsRepository.GetParsistantItemsFromCache().AsValueEnumerable().OrderBy(x => x.Order))
         {
-            MenuItems.Add(new MenuItemViewModel()
+            menuItems.Add(new MenuItemViewModel()
             {
                 PageType = nameof(Views.FolderListupPage),
                 Parameters = new NavigationParameters((PageNavigationConstants.GeneralPathKey, Uri.EscapeDataString(entry.Path))),
                 Title = Path.GetFileName(entry.Path),
             }); ;
+        }
+
+        while (MenuItems.Count > 0)
+        {
+            MenuItems.RemoveAt(MenuItems.Count - 1);
+        }
+        foreach (var menuItem in menuItems)
+        {
+            MenuItems.Add(menuItem);
         }
     }
 
