@@ -1977,27 +1977,35 @@ public sealed partial class AppShell : UserControl
 
                 if (foldersRequiringConfirmation.Count > 0)
                 {
+                    var registerFoldersCheckBox = new CheckBox
+                    {
+                        Content = "DropFoldersRegisterToAppMenu".Translate(),
+                        IsChecked = true,
+                        Margin = new Thickness(0, 12, 0, 0),
+                    };
+                    var dialogContent = new StackPanel();
+                    dialogContent.Children.Add(new ScrollViewer
+                    {
+                        MaxHeight = 200,
+                        Content = new TextBlock
+                        {
+                            Text = string.Join(Environment.NewLine, foldersRequiringConfirmation.Select(folder => folder.Path)),
+                            TextWrapping = TextWrapping.Wrap,
+                        },
+                    });
+                    dialogContent.Children.Add(registerFoldersCheckBox);
+
                     var dialog = new ContentDialog
                     {
-                        Title = "DropFoldersConfirmTitle".Translate(),
-                        Content = new ScrollViewer
-                        {
-                            MaxHeight = 200,
-                            Content = new TextBlock
-                            {
-                                Text = string.Join(Environment.NewLine, foldersRequiringConfirmation.Select(folder => folder.Path)),
-                                TextWrapping = TextWrapping.Wrap,
-                            },
-                        },
-                        PrimaryButtonText = "DropFoldersOpenOnce".Translate(),
-                        SecondaryButtonText = "DropFoldersRegisterAndOpen".Translate(),
+                        Title = "DropFoldersOpenTitle".Translate(),
+                        Content = dialogContent,
+                        PrimaryButtonText = "Open".Translate(),
                         CloseButtonText = "Cancel".Translate(),
                         DefaultButton = ContentDialogButton.Primary,
                     };
-                    var result = await dialog.ShowAsync();
-                    if (result == ContentDialogResult.None) { return; }
+                    if (await dialog.ShowAsync() != ContentDialogResult.Primary) { return; }
 
-                    if (result == ContentDialogResult.Secondary)
+                    if (registerFoldersCheckBox.IsChecked is true)
                     {
                         foreach (var folder in foldersRequiringConfirmation)
                         {
