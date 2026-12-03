@@ -72,7 +72,7 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
             .Any(entry => string.Equals(entry.Path, path, StringComparison.OrdinalIgnoreCase));
     }
 
-    void FolderAndArchiveMenuFlyout_Opened(object sender, object e)
+    async void FolderAndArchiveMenuFlyout_Opened(object sender, object e)
     {
         long time = TimeProvider.System.GetTimestamp();
 
@@ -84,6 +84,13 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
         }
 
         if (itemVM == null)
+        {
+            flyout.Hide();
+            return;
+        }
+
+        if (itemVM is IStorageItemResolver itemResolver
+            && !await itemResolver.EnsureStorageItemAsync(default))
         {
             flyout.Hide();
             return;

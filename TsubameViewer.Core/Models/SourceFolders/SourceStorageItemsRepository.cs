@@ -278,6 +278,11 @@ public sealed class SourceStorageItemsRepository
         return await GetItemAsync(entry.Token);
     }
 
+    public async Task<IStorageItem?> GetSourceStorageItemAsync(TokenToPathEntry entry, CancellationToken ct)
+    {
+        return await GetItemAsync(entry.Token, ct);
+    }
+
     public bool PathIsAccessAvailable(string path)
     {
         return _tokenToPathRepository.IsAvairableAccessPath(path);
@@ -422,7 +427,7 @@ public sealed class SourceStorageItemsRepository
 
     ConcurrentDictionary<string, IStorageItem> _cached = new ();
     
-    private async Task<IStorageItem?> GetItemAsync(string token)
+    private async Task<IStorageItem?> GetItemAsync(string token, CancellationToken ct = default)
     {
         // キャッシュするとフォルダ内アイテムの取得が致命的に遅くなるケースが見られた
         //if (_cached.TryGetValue(token, out var item)) { return item; }
@@ -430,20 +435,28 @@ public sealed class SourceStorageItemsRepository
         IStorageItem item = null;
         if (StorageApplicationPermissions.MostRecentlyUsedList.ContainsItem(token))
         {
-            item = await StorageApplicationPermissions.MostRecentlyUsedList.GetItemAsync(token);
+            item = await StorageApplicationPermissions.MostRecentlyUsedList.GetItemAsync(token).AsTask(ct);
         }
 
         if (StorageApplicationPermissions.FutureAccessList.ContainsItem(token))
         {
             try
             {
-                item = await StorageApplicationPermissions.FutureAccessList.GetFolderAsync(token);
+                item = await StorageApplicationPermissions.FutureAccessList.GetFolderAsync(token).AsTask(ct);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch { }
 
             try
             {
-                item ??= await StorageApplicationPermissions.FutureAccessList.GetFileAsync(token);
+                item ??= await StorageApplicationPermissions.FutureAccessList.GetFileAsync(token).AsTask(ct);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch { }
         }

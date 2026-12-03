@@ -110,7 +110,12 @@ public sealed class ThumbnailImageManager
 
     private string ToId(StorageFolder folder)
     {
-        return ToId(Path.Combine(folder.Path, "_"));
+        return ToFolderId(folder.Path);
+    }
+
+    private string ToFolderId(string folderPath)
+    {
+        return ToId(Path.Combine(folderPath, "_"));
     }
 
 
@@ -836,6 +841,19 @@ public sealed class ThumbnailImageManager
         {
             return Stream.Null;
         }
+    }
+
+    public async ValueTask<Stream?> GetCachedFolderThumbnailImageStreamAsync(string folderPath, CancellationToken ct)
+    {
+        var itemId = ToFolderId(folderPath);
+        var cachedStream = await GetThumbnailFromIdAsync(itemId, ct);
+        if (cachedStream is { Length: > 0 })
+        {
+            return cachedStream;
+        }
+
+        cachedStream?.Dispose();
+        return null;
     }
 
     public async Task<Stream?> GetFileThumbnailImageStreamAsync(StorageFile file, float imageQuality, CancellationToken ct)

@@ -86,11 +86,17 @@ public sealed partial class SourceStorageItemsPageViewModel
 {
     public void Receive(RemoveSourceStorageItemFromAppMessage message)
     {
-        if (message.Value is StorageItemViewModel itemVM)
+        var itemVM = message.Value;
+        var folder = Folders.Skip(1).FirstOrDefault(x => string.Equals(x.Path, itemVM.Path, StringComparison.Ordinal));
+        if (folder is not null)
+        {
+            Folders.Remove(folder);
+        }
+
+        if (itemVM is StorageItemViewModel storageItemViewModel)
         {
             _tempItemsVersion++;
-            Folders.Remove(itemVM);
-            TempItems.Remove(itemVM);
+            TempItems.Remove(storageItemViewModel);
         }
     }
 
@@ -106,7 +112,7 @@ public sealed partial class SourceStorageItemsPageViewModel
         }
     }
 
-    public ObservableCollection<StorageItemViewModel> Folders { get; }
+    public ObservableCollection<IStorageItemViewModel> Folders { get; }
     public ObservableCollection<StorageItemViewModel> TempItems { get; }
 
 
@@ -142,7 +148,7 @@ public sealed partial class SourceStorageItemsPageViewModel
         ApplicationSettings applicationSettings
         )
     {
-        Folders = new ObservableCollection<StorageItemViewModel>();
+        Folders = new ObservableCollection<IStorageItemViewModel>();
         TempItems = [];
         _sourceStorageItemsRepository = sourceStorageItemsRepository;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
@@ -173,7 +179,28 @@ public sealed partial class SourceStorageItemsPageViewModel
                 if (!FoldersInitialized) { return; }
                 var existing = Folders.Skip(1).FirstOrDefault(x => x.Path.Equals(args.StorageItem.Path, StringComparison.Ordinal));
                 if (existing != null) { Folders.Remove(existing); }
-                var folderItem = new StorageItemViewModel(storageItemImageSource, _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository);
+                IStorageItemViewModel folderItem;
+                if (args.StorageItem is StorageFolder)
+                {
+                    var entry = new SourceStorageItemsRepository.TokenToPathEntry
+                    {
+                        Token = args.Token,
+                        Path = args.StorageItem.Path,
+                        TokenListType = m.Value.ListType,
+                        Order = _sourceStorageItemsRepository.GetOrderFromPath(args.StorageItem.Path),
+                    };
+                    folderItem = new RegisteredFolderViewModel(
+                        entry,
+                        _messenger,
+                        _sourceStorageItemsRepository,
+                        _thumbnailManager,
+                        _albamRepository,
+                        args.StorageItem);
+                }
+                else
+                {
+                    folderItem = new StorageItemViewModel(storageItemImageSource, _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository);
+                }
                 var index = 1;
                 while (index < Folders.Count && _comparison(Folders[index], folderItem) < 0)
                 {
@@ -222,7 +249,7 @@ public sealed partial class SourceStorageItemsPageViewModel
         }
     }
 
-    Comparison<StorageItemViewModel> _comparison;
+    Comparison<IStorageItemViewModel> _comparison;
     public override void OnNavigatedFrom(INavigationParameters parameters)
     {
         //_messenger.Unregister<RemoveSourceStorageItemFromAppMessage>(this);
@@ -259,15 +286,20 @@ public sealed partial class SourceStorageItemsPageViewModel
             Folders.Add(new StorageItemViewModel("AddNewFolder".Translate(), Core.Models.StorageItemTypes.AddFolder));            
             try
             {
-                var items = (await _sourceStorageItemsRepository.GetParsistantItems(ct))
-                    .Select(x => new StorageItemViewModel(new StorageItemImageSource(x.item), _messenger, _sourceStorageItemsRepository, _bookmarkManager, _thumbnailManager, _albamRepository))
+                var items = _sourceStorageItemsRepository.GetParsistantItemsFromCache()
+                    .OrderBy(x => x.Order)
+                    .Select(entry => new RegisteredFolderViewModel(
+                        entry,
+                        _messenger,
+                        _sourceStorageItemsRepository,
+                        _thumbnailManager,
+                        _albamRepository))
+                    .Where(item => item.Type == Core.Models.StorageItemTypes.Folder)
                     .ToList();
-                SortByStoredOrder(items);
                 var existingPaths = new HashSet<string>(Folders.Skip(1).Select(folder => folder.Path), StringComparer.Ordinal);
                 foreach (var item in items)
                 {
-                    if (item.Type == Core.Models.StorageItemTypes.Folder
-                        && existingPaths.Add(item.Path))
+                    if (existingPaths.Add(item.Path))
                     {
                         Folders.Add(item);
                     }
@@ -350,7 +382,7 @@ public sealed partial class SourceStorageItemsPageViewModel
         }
     }
 
-    void SortByStoredOrder(List<StorageItemViewModel> items)
+    void SortByStoredOrder<T>(List<T> items) where T : IStorageItemViewModel
     {
         var orders = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var item in items)
@@ -385,8 +417,6 @@ public sealed partial class SourceStorageItemsPageViewModel
     {
         if (parameter is IStorageItemViewModel itemVM)
         {
-            parameter = itemVM.Item;
-
             if (itemVM.Type == Core.Models.StorageItemTypes.AddFolder)
             {
                 ((ICommand)_sourceChoiceCommand).Execute(null);
@@ -397,6 +427,14 @@ public sealed partial class SourceStorageItemsPageViewModel
                 ((ICommand)_albamCreateCommand).Execute(null);
                 return;
             }
+
+            if (itemVM is IStorageItemResolver itemResolver
+                && !await itemResolver.EnsureStorageItemAsync(default))
+            {
+                return;
+            }
+
+            parameter = itemVM.Item;
         }
 
         if (parameter is IImageSource imageSource)

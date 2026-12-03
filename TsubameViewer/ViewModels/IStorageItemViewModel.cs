@@ -33,3 +33,8 @@ public interface IStorageItemViewModel : INotifyPropertyChanged
     void ThumbnailChanged();
     void UpdateLastReadPosition();
 }
+
+public interface IStorageItemResolver
+{
+    ValueTask<bool> EnsureStorageItemAsync(CancellationToken ct);
+}
