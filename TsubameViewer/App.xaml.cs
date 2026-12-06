@@ -521,12 +521,6 @@ sealed partial class App : Application
         startupPhase.Restart();
 #endif
 
-        await MaintenanceAsync();
-#if DEBUG
-        LogStartupDuration("MaintenanceAsync", startupPhase.Elapsed);
-        startupPhase.Restart();
-#endif
-
         var appView = Windows.UI.ViewManagement.ApplicationView.GetForCurrentView();
         appView.SetDesiredBoundsMode(Windows.UI.ViewManagement.ApplicationViewBoundsMode.UseCoreWindow);
 

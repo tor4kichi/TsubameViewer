@@ -3,9 +3,11 @@ using CommunityToolkit.Mvvm.Messaging;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Threading.Tasks;
 using TsubameViewer.Core.Models.SourceFolders;
 using TsubameViewer.Core.Models.Navigation;
 using TsubameViewer.Services.Navigation;
+using TsubameViewer;
 using TsubameViewer.ViewModels.PageNavigation;
 using TsubameViewer.Views;
 #nullable enable
@@ -32,7 +34,12 @@ public sealed class SourceChoiceCommand : CommandBase
         return true;
     }
 
-    public override async void Execute(object parameter)
+    public override void Execute(object parameter)
+    {
+        ExecuteAsync().FireAndForgetSafe(nameof(SourceChoiceCommand));
+    }
+
+    async Task ExecuteAsync()
     {
         var picker = new Windows.Storage.Pickers.FolderPicker();
         picker.ViewMode = Windows.Storage.Pickers.PickerViewMode.List;

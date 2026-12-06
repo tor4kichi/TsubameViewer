@@ -259,6 +259,8 @@ public sealed partial class AppShell : UserControl
 
         bool wasEnqueued = _dispatcherQueue.TryEnqueue(Windows.System.DispatcherQueuePriority.Low, () =>
         {
+            App.Current.MaintenanceAsync().FireAndForgetSafe("Launch-time maintenance");
+
             try
             {
 #if DEBUG

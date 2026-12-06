@@ -208,7 +208,7 @@ public sealed class SyncStorageCacheService :
 
     public bool IsIgnoredPathExact(string path)
     {
-        return IsIgnoredPathExact(path);
+        return _ignoreStorageItemRepository.IsIgnoredPathExact(path);
     }
 
     public bool HasIgnorePath()
