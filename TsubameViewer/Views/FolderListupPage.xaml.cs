@@ -804,6 +804,7 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
         try
         {
             CreateFolderDialogTextBox.KeyDown += CreateFolderDialogTextBox_KeyDown;
+            CreateFolderDialog.XamlRoot = XamlRoot;
             while (true)
             {
                 if (await CreateFolderDialog.ShowAsync() != ContentDialogResult.Primary

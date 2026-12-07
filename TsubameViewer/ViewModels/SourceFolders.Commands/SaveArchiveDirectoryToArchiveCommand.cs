@@ -50,6 +50,7 @@ public sealed class SaveArchiveDirectoryToArchiveCommand : ImageSourceCommandBas
             "ZIP",
             new List<string> { SupportedFileTypesHelper.ZipFileType });
 
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, App.GetActiveWindowHandle());
         var destination = await picker.PickSaveFileAsync();
         if (destination is null)
         {

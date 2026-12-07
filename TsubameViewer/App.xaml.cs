@@ -56,6 +56,7 @@ namespace TsubameViewer;
 public partial class App : Application
 {
     static readonly Dictionary<WindowId, Window> _windowsById = new();
+    static Window? _activeWindow;
 
 #if DEBUG
     static readonly Stopwatch _startupStopwatch = Stopwatch.StartNew();
@@ -152,7 +153,36 @@ public partial class App : Application
     static void RegisterWindow(Window window)
     {
         _windowsById[window.AppWindow.Id] = window;
-        window.Closed += (sender, args) => _windowsById.Remove(window.AppWindow.Id);
+        window.Activated += (sender, args) =>
+        {
+            if (args.WindowActivationState != WindowActivationState.Deactivated)
+            {
+                _activeWindow = window;
+            }
+        };
+        window.Closed += (sender, args) =>
+        {
+            _windowsById.Remove(window.AppWindow.Id);
+            if (ReferenceEquals(_activeWindow, window))
+            {
+                _activeWindow = null;
+            }
+        };
+    }
+
+    public static XamlRoot GetActiveXamlRoot()
+    {
+        var window = _activeWindow ?? MainWindow;
+        return window?.Content?.XamlRoot
+            ?? throw new InvalidOperationException("The active window is not connected to a XAML root.");
+    }
+
+    public static IntPtr GetActiveWindowHandle()
+    {
+        var window = _activeWindow ?? MainWindow;
+        return window is not null
+            ? WinRT.Interop.WindowNative.GetWindowHandle(window)
+            : throw new InvalidOperationException("There is no active window.");
     }
 
     public static Window GetWindowForElement(FrameworkElement element)

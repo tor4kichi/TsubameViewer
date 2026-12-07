@@ -404,7 +404,7 @@ public sealed partial class AppShell : UserControl
         }
         _notificationAnimationBuilder?.Start(NotificationContainer, () => 
         {
-            NotificationContentControl.Content = null;
+            NotificationContentControl.Content = "";
             NotificationTextBlock.Text = "";
             ShowNextNotificationContent();
         });
@@ -1991,6 +1991,7 @@ public sealed partial class AppShell : UserControl
                         PrimaryButtonText = "DropFoldersRegisterToAppMenu".Translate(),
                         CloseButtonText = "Cancel".Translate(),
                         DefaultButton = ContentDialogButton.Primary,
+                        XamlRoot = _this.XamlRoot,
                     };
                     shouldRegisterFolders = await dialog.ShowAsync() == ContentDialogResult.Primary;
                 }
@@ -2021,6 +2022,7 @@ public sealed partial class AppShell : UserControl
                         PrimaryButtonText = "Open".Translate(),
                         CloseButtonText = "Cancel".Translate(),
                         DefaultButton = ContentDialogButton.Primary,
+                        XamlRoot = _this.XamlRoot,
                     };
                     if (await dialog.ShowAsync() != ContentDialogResult.Primary) { return; }
 
@@ -2467,6 +2469,7 @@ public sealed partial class AppShell : UserControl
         {
             PackageUpdateDialogBGWall.Visibility = Visibility.Visible;
             PackageUpdateProgressRing.IsActive = true;
+            PackageUpdateDialog.XamlRoot = XamlRoot;
             var result= await PackageUpdateDialog.ShowAsync(ContentDialogPlacement.InPlace);
             if (result == ContentDialogResult.Primary)
             {

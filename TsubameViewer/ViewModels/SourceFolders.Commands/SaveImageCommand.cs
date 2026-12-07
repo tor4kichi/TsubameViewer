@@ -48,6 +48,7 @@ public sealed class SaveImageCommand : ImageSourceCommandBase
             picker.FileTypeChoices.Add(format.Name, new List<string> { format.Extension });
         }
 
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, App.GetActiveWindowHandle());
         if (await picker.PickSaveFileAsync() is not { } file)
         {
             return;

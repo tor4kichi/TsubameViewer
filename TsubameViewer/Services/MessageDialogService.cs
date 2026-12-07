@@ -25,7 +25,8 @@ public sealed class MessageDialogService : IMessageDialogService
             Content = message,
             PrimaryButtonText = primaryButtonText,
             SecondaryButtonText = cancelButtonText,
-            DefaultButton = isDefaultAsCancel ? ContentDialogButton.Secondary : ContentDialogButton.Primary
+            DefaultButton = isDefaultAsCancel ? ContentDialogButton.Secondary : ContentDialogButton.Primary,
+            XamlRoot = App.GetActiveXamlRoot(),
         };
 
         return await dialog.ShowAsync() == ContentDialogResult.Primary;

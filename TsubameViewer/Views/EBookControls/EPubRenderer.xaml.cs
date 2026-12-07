@@ -501,9 +501,8 @@ public sealed partial class EPubRenderer : UserControl
         CoreWebView2EnvironmentOptions environmentOptions = new CoreWebView2EnvironmentOptions();
         environmentOptions.AdditionalBrowserArguments = "--disable-features=msSmartScreenProtection";
         
-        string browserExecutableFolder = Path.Combine(ApplicationData.Current.LocalCacheFolder.Path, "Browser");
-        string userDataFolder = Path.Combine(ApplicationData.Current.LocalCacheFolder.Path, "WebView2");
-        return await CoreWebView2Environment.CreateWithOptionsAsync(browserExecutableFolder, userDataFolder, environmentOptions);
+        //string userDataFolder = Path.Combine(ApplicationData.Current.LocalCacheFolder.Path, "WebView2");
+        return await CoreWebView2Environment.CreateWithOptionsAsync(null, ApplicationData.Current.LocalFolder.Path, environmentOptions);
     }
 
     Task EnsureWebViewInitializedAsync()
@@ -517,8 +516,8 @@ public sealed partial class EPubRenderer : UserControl
         try
         {
             CoreWebView2Environment environment = await _webViewEnvironment.Value;
-            initializationStage = "WebView2 control initialization";
-            await WebView.EnsureCoreWebView2Async();
+            initializationStage = "WebView2 control initialization";            
+            await WebView.EnsureCoreWebView2Async(environment).AsTask();            
             var coreWebView2 = WebView.CoreWebView2
                 ?? throw new InvalidOperationException("EnsureCoreWebView2Async returned, but CoreWebView2 is null. See the CoreWebView2Initialized event output for the initialization exception.");
             coreWebView2.AddWebResourceRequestedFilter("https://dummy.com/*", CoreWebView2WebResourceContext.All);

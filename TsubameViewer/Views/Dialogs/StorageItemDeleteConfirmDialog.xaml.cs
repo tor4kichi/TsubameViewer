@@ -15,6 +15,7 @@ public sealed partial class StorageItemDeleteConfirmDialog : ContentDialog, ISto
     {
         this.Title = title;
         DeleteWithPermanentToggleButton.IsChecked = isCheckedDeletePermanentAsDefault;
+        XamlRoot = App.GetActiveXamlRoot();
         var result = await this.ShowAsync();
         return (result is ContentDialogResult.Primary, this.DeleteWithPermanentToggleButton.IsChecked is true);
     }

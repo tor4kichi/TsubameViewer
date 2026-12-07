@@ -192,6 +192,7 @@ public sealed partial class SearchResultPage : Page, ITitlebarContentAware
             Content = new ScrollViewer { Content = panel, MaxHeight = 400 },
             PrimaryButtonText = "Search_ApplyScope".Translate(),
             CloseButtonText = "Search_Cancel".Translate(),
+            XamlRoot = XamlRoot,
         };
         dialog.PrimaryButtonClick += (_, args) =>
         {

@@ -2848,6 +2848,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 DefaultFileExtension = ".jpg",
             };
 
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, App.GetActiveWindowHandle());
             if (await picker.PickSaveFileAsync() is not { } file) { return; }
 
 

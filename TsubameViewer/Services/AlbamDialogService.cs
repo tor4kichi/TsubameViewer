@@ -18,6 +18,7 @@ public sealed class AlbamDialogService : IAlbamDialogService
             "AlbamName_Default".Translate()
             );
 
+        textInputDialog.XamlRoot = App.GetActiveXamlRoot();
         await textInputDialog.ShowAsync();
         if (textInputDialog.GetInputText() is not null and var albamName && string.IsNullOrEmpty(albamName) is false)
         {
@@ -38,6 +39,7 @@ public sealed class AlbamDialogService : IAlbamDialogService
             albamName
             );
 
+        textInputDialog.XamlRoot = App.GetActiveXamlRoot();
         await textInputDialog.ShowAsync();
         if (textInputDialog.GetInputText() is not null and var newAlbamName && string.IsNullOrWhiteSpace(newAlbamName) is false)
         {

@@ -46,6 +46,7 @@ public sealed class SourceChoiceCommand : CommandBase
         picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads;
         picker.CommitButtonText = "SelectSourceFolder".Translate(); 
         picker.FileTypeFilter.Add("*");
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, App.GetActiveWindowHandle());
         var seletedFolder = await picker.PickSingleFolderAsync();
 
         if (seletedFolder == null) { return; }
