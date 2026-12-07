@@ -38,15 +38,15 @@ using Windows.Foundation;
 using Windows.Storage;
 using Windows.System;
 using Windows.UI.Core;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Media.Animation;
-using Windows.UI.Xaml.Media.Imaging;
-using Windows.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Navigation;
 using ZLinq;
 
 #nullable enable
@@ -539,7 +539,7 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         var fe = (FrameworkElement)sender;
         if (fe.DataContext is not IStorageItemViewModel itemVM) { return; }
         if (_vm.Selection.IsSelectionModeEnabled
-            || ((uint)Window.Current.CoreWindow.GetKeyState(Windows.System.VirtualKey.Control) & 0x01) != 0)
+            || Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
         {
             itemVM.IsSelected = !itemVM.IsSelected;
             ItemSelectedProcess(itemVM);
@@ -628,7 +628,7 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
 
         SaveScrollStatus(item);
 
-        var image = item.FindDescendantOrSelf<Windows.UI.Xaml.Controls.Image>();
+        var image = item.FindDescendantOrSelf<Microsoft.UI.Xaml.Controls.Image>();
         if (image?.Source != null)
         {
             var anim = ConnectedAnimationService.GetForCurrentView()
@@ -654,7 +654,6 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         var prevSelectedItemIndex = _lastSelectedItemIndex;
         var lastSelectedItemsCount = _vm.Selection.SelectedItems.Count;
         //if (prevSelectedItemIndex >= 0 
-        //    && Window.Current.CoreWindow.GetKeyState(Windows.System.VirtualKey.Shift) != CoreVirtualKeyStates.None
         //    )
         //{
 

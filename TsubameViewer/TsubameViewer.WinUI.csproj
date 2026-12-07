@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Label="Globals">
+    <WebView2UseWinRT>False</WebView2UseWinRT>
+    <WebView2EnableCsWinRTProjection>True</WebView2EnableCsWinRTProjection>
+    <WebView2LoaderPreference>Dynamic</WebView2LoaderPreference>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>MSIX</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace>TsubameViewer</RootNamespace>
+    <AssemblyName>TsubameViewer</AssemblyName>
+    <DefaultLanguage>ja-JP</DefaultLanguage>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <LangVersion>preview</LangVersion>
+    <DefineConstants>$(DefineConstants);WINDOWS_APP_SDK</DefineConstants>
+    <AllowUnsafeBlocks>False</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageReference Include="CommunityToolkit.Diagnostics" Version="8.4.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.3.261203" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.3.261203" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.3.261203" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261203" />
+    <PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.3.261203" />
+    <PackageReference Include="CommunityToolkit.WinUI.Triggers" Version="8.3.261203" />
+    <PackageReference Include="CsMigemoCore" Version="0.0.1" />
+    <PackageReference Include="DryIoc" Version="5.4.3" />
+    <PackageReference Include="FFmpegInteropX" Version="2.1.0.81200" />
+    <PackageReference Include="FluentIcons.WinUI" Version="2.2.345" />
+    <PackageReference Include="I18NPortable" Version="1.0.1" />
+    <PackageReference Include="LiteDB" Version="5.0.21" />
+    <PackageReference Include="Quickenshtein" Version="1.5.1" />
+    <PackageReference Include="ReactiveProperty.R3" Version="9.9.0" />
+    <PackageReference Include="SharpCompress" Version="0.50.4" />
+    <PackageReference Include="SkiaSharp.Views.WinUI" Version="4.159.0" />
+    <PackageReference Include="System.Linq.Async" Version="7.0.1" />
+    <PackageReference Include="ValueTaskSupplement" Version="1.1.0" />
+    <PackageReference Include="VersOne.Epub" Version="3.3.6" />
+    <PackageReference Include="ZLinq" Version="1.5.6" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TsubameViewer.Core\TsubameViewer.Core.WinUI.csproj" />
+    <ProjectReference Include="..\VideoEffects\VideoEffects.WinUI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Services\SecondaryTileManager.cs" />
+    <Compile Remove="ViewModels\PageNavigation.Commands\SecondaryTileAddCommand.cs;ViewModels\PageNavigation.Commands\SecondaryTileRemoveCommand.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="Locales\en-US.txt" />
+    <None Remove="Locales\fr-FR.txt" />
+    <None Remove="Locales\ja-JP.txt" />
+    <None Remove="Locales\zh-CHS.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Locales\en-US.txt" />
+    <EmbeddedResource Include="Locales\fr-FR.txt" />
+    <EmbeddedResource Include="Locales\ja-JP.txt" />
+    <EmbeddedResource Include="Locales\zh-CHS.txt" />
+  </ItemGroup>
+</Project>

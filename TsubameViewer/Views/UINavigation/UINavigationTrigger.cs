@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 using Windows.Gaming.Input;
 using Windows.System;
 using Windows.UI.Core;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Markup;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Markup;
 
 #nullable enable
 namespace TsubameViewer.Views.UINavigation;

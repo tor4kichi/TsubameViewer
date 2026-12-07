@@ -41,19 +41,22 @@ using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
 using Windows.Foundation;
 using Windows.Storage;
-using Windows.UI.ViewManagement;
-using Windows.UI.WindowManagement;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Hosting;
-using Windows.UI.Xaml.Media.Animation;
+using Microsoft.UI.Windowing;
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.Windows.AppLifecycle;
 #nullable enable
 namespace TsubameViewer;
 
 /// <summary>
 /// Provides application-specific behavior to supplement the default Application class.
 /// </summary>
-sealed partial class App : Application
+public partial class App : Application
 {
+    static readonly Dictionary<WindowId, Window> _windowsById = new();
+
 #if DEBUG
     static readonly Stopwatch _startupStopwatch = Stopwatch.StartNew();
 #endif
@@ -76,6 +79,8 @@ sealed partial class App : Application
 
     public new static App Current => (App)Application.Current;
 
+    public static Window MainWindow { get; private set; }
+
     public Container Container { get; }
 
     readonly Core.AsyncLock _initializeLock = new();
@@ -95,10 +100,9 @@ sealed partial class App : Application
         LogStartupDuration("Application.InitializeComponent", startupPhase.Elapsed);
         startupPhase.Restart();
 #endif
-        this.Suspending += OnSuspending;
         UnhandledException += App_UnhandledException;
+        Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().Activated += OnAppInstanceActivated;
 
-        RequiresPointerMode = ApplicationRequiresPointerMode.WhenRequested;
         WinRTProviderInitializer.SetDefaultObservableSystem(HandleException);
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
 
@@ -123,22 +127,42 @@ sealed partial class App : Application
 #endif
 
         EnsureFavoriteAlbam.FavoriteAlbamTitle = "FavoriteAlbam".Translate();
-        RecentlyAccessRepository.MaxRecordCount = 100;
+        RecentlyAccessRepository.MaxRecordCount = 100;        
     }
 
     readonly StringBuilder _errorTextSb = new();
 
-    void App_UnhandledException(object sender, Windows.UI.Xaml.UnhandledExceptionEventArgs e)
+    void App_UnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
         e.Handled = true;
         HandleException(e.Exception);
     }
 
-    public SecondaryWindowItem InitializeAppWindow(AppWindow appWindow)
+    public SecondaryWindowItem InitializeAppWindow()
     {
         var appShell = Container.Resolve<SecondaryAppShell>();
-        ElementCompositionPreview.SetAppWindowContent(appWindow, appShell);
-        return new SecondaryWindowItem(appWindow, appShell);
+        var window = new Window
+        {
+            Content = appShell
+        };
+        RegisterWindow(window);
+        return new SecondaryWindowItem(window.AppWindow, window, appShell);
+    }
+
+    static void RegisterWindow(Window window)
+    {
+        _windowsById[window.AppWindow.Id] = window;
+        window.Closed += (sender, args) => _windowsById.Remove(window.AppWindow.Id);
+    }
+
+    public static Window GetWindowForElement(FrameworkElement element)
+    {
+        var xamlRoot = element.XamlRoot
+            ?? throw new InvalidOperationException("The element is not connected to a XAML root.");
+        var windowId = xamlRoot.ContentIslandEnvironment.AppWindowId;
+        return _windowsById.TryGetValue(windowId, out var window)
+            ? window
+            : throw new InvalidOperationException("The element's WinUI window is not registered.");
     }
 
     public void HandleException(Exception exception)
@@ -192,7 +216,6 @@ sealed partial class App : Application
             made: Parameters.Of.Type<Func<LiteDatabase>>(serviceKey: "TemporaryDb")
         );
         container.Register<SecondaryWindowService>(reuse: Reuse.Singleton);
-        container.RegisterMapping<ISecondaryTileThumbnailImageService, ThumbnailImageManager>();
         container.RegisterMapping<IThumbnailImageMaintenanceService, ThumbnailImageManager>();
         
         container.Register<AppShell>(reuse: Reuse.Singleton);
@@ -217,13 +240,9 @@ sealed partial class App : Application
         container.Register<ApplicationSettings>(reuse: Reuse.Singleton);
         container.Register<StorageItemSettings>(reuse: Reuse.Singleton);
 
-        container.Register<ISecondaryTileManager, SecondaryTileManager>(reuse: Reuse.Singleton);
-
-        container.Register<SecondaryTileMaintenance>();
         container.Register<RemoveSourceStorageItemWhenPathIsEmpty>();
         container.Register<SyncStorageCacheService>(Reuse.Singleton);
         container.Register<EnsureFavoriteAlbam>();
-        container.RegisterMapping<ILaunchTimeMaintenanceAsync, SecondaryTileMaintenance>(ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
         container.RegisterMapping<ILaunchTimeMaintenanceAsync, RemoveSourceStorageItemWhenPathIsEmpty>(ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
         container.RegisterMapping<ILaunchTimeMaintenanceAsync, SyncStorageCacheService>(ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
         container.RegisterMapping<ILaunchTimeMaintenance, EnsureFavoriteAlbam>(ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
@@ -265,38 +284,35 @@ sealed partial class App : Application
     }
 #endif
 
-    protected override void OnFileActivated(FileActivatedEventArgs args)
+    void OnAppInstanceActivated(object sender, AppActivationArguments args)
     {
-        AsyncTaskErrorHandler.Handle(this, async (s) => 
+        if (args.Data is not IActivatedEventArgs activatedEventArgs)
         {
-            await s.InitializeAsync();
-            await s.OnActivationAsync(args);
-        });
-    }
-
-    bool _hasHandledInitialActivation;
-
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
-    {
-        LogStartupStage("OnLaunched");
-        var isPrelaunch = args is LaunchActivatedEventArgs launchArgs
-                && launchArgs.PrelaunchActivated;
-
-        if (args is LaunchActivatedEventArgs && !isPrelaunch && _hasHandledInitialActivation)
-        {
-            Window.Current.Activate();
             return;
         }
 
-        if (!isPrelaunch)
+        AsyncTaskErrorHandler.Handle(this, async (s) => 
         {
-            _hasHandledInitialActivation = true;
-        }
+            await s.InitializeAsync();
+            await s.OnActivationAsync(activatedEventArgs);
+        });
+    }
+
+    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+    {
+        LogStartupStage("OnLaunched");
 
         AsyncTaskErrorHandler.Handle(this, async (s) =>
         {
             await s.InitializeAsync();
-            await s.OnActivationAsync(args);
+            if (Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs().Data is IActivatedEventArgs activatedEventArgs)
+            {
+                await s.OnActivationAsync(activatedEventArgs);
+            }
+            else
+            {
+                ((AppShell)MainWindow.Content).RestoreNavigationStack().FireAndForgetSafe();
+            }
         });
     }
 
@@ -338,32 +354,7 @@ sealed partial class App : Application
             SystemInformation.Instance.TrackAppUse(activated);
         }
 
-        if (args is LaunchActivatedEventArgs launchActivatedEvent
-            && launchActivatedEvent.PrelaunchActivated == false
-            && !string.IsNullOrEmpty(launchActivatedEvent.Arguments)
-            )
-        {
-            // Ensure the current window is active
-            Windows.UI.Xaml.Window.Current.Activate();
-
-            try
-            {
-                if (!SecondaryTileManager.DeserializeSecondaryTileArguments(launchActivatedEvent.Arguments, out var tileArgs) || tileArgs == null)
-                {
-                    return;
-                }
-
-                if (await SecondatyTileArgumentNavigationAsync(tileArgs) is not null and var result && result.IsSuccess)
-                {
-                    _isRestored = true;
-                }
-            }
-            catch
-            {
-                return;
-            }
-        }
-        else if (args is FileActivatedEventArgs fileActivatedEventArgs)
+        if (args is FileActivatedEventArgs fileActivatedEventArgs)
         {
             try
             {
@@ -380,7 +371,7 @@ sealed partial class App : Application
 
         if (_isRestored is false)
         {
-            ((AppShell)Window.Current.Content).RestoreNavigationStack().FireAndForgetSafe();
+            ((AppShell)MainWindow.Content).RestoreNavigationStack().FireAndForgetSafe();
         }
     }
 
@@ -479,6 +470,10 @@ sealed partial class App : Application
         if (_isInitialized) { return; }
 
         _isInitialized = true;
+
+        MainWindow = new Window();
+        RegisterWindow(MainWindow);
+
 #if DEBUG
         Resources["DebugTVMode"] = Ioc.Default.GetRequiredService<ApplicationSettings>().ForceXboxAppearanceModeEnabled;
 #else
@@ -521,9 +516,6 @@ sealed partial class App : Application
         startupPhase.Restart();
 #endif
 
-        var appView = Windows.UI.ViewManagement.ApplicationView.GetForCurrentView();
-        appView.SetDesiredBoundsMode(Windows.UI.ViewManagement.ApplicationViewBoundsMode.UseCoreWindow);
-
         Resources["Strings"] = I18NPortable.I18N.Current;
 
         Resources["SmallImageWidth"] = ListingImageConstants.SmallFileThumbnailImageWidth;
@@ -538,11 +530,11 @@ sealed partial class App : Application
 
         UpdateFolderItemSizingResourceValues();
 
-        Window.Current.Content = Ioc.Default.GetService<AppShell>();
+        MainWindow.Content = Ioc.Default.GetService<AppShell>();
 #if DEBUG
         LogStartupDuration("AppShell construction", startupPhase.Elapsed);
 #endif
-        Window.Current.Activate();
+        MainWindow.Activate();
         LogStartupStage("Window.Activated");
     }
 
@@ -655,20 +647,13 @@ sealed partial class App : Application
             return NavigationResult.Failed();
         }
 
-        if (Window.Current.Content is not AppShell appShell)
+        if (MainWindow.Content is not AppShell appShell)
         {
             throw new InvalidOperationException("The primary application shell is not initialized.");
         }
 
         return await appShell.NavigateOpenedStorageItemAsync(storageItem, pageName);
     }
-
-    static async Task<INavigationResult> SecondatyTileArgumentNavigationAsync(SecondaryTileArguments args)
-    {
-        return await NavigateAsync(args.Path, args.PageName);
-    }
-
-
 
     static async Task<INavigationResult> FileActivatedNavigationAsync(FileActivatedEventArgs args)
     {

@@ -7,8 +7,8 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Windows.Foundation;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Data;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Data;
 
 namespace NicoPlayerHohoema.Views.Behaviors
 {
@@ -32,7 +32,7 @@ namespace NicoPlayerHohoema.Views.Behaviors
 
 
         bool _IsSkipSwipe = false;
-        void AssociatedObject_ManipulationStarted(object sender, Windows.UI.Xaml.Input.ManipulationStartedRoutedEventArgs e)
+        void AssociatedObject_ManipulationStarted(object sender, Microsoft.UI.Xaml.Input.ManipulationStartedRoutedEventArgs e)
         {
             NowSwiping = true;
             _IsSkipSwipe = false;
@@ -66,7 +66,7 @@ namespace NicoPlayerHohoema.Views.Behaviors
             }
         }
 
-        void AssociatedObject_ManipulationDelta(object sender, Windows.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs e)
+        void AssociatedObject_ManipulationDelta(object sender, Microsoft.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs e)
         {
             if (_IsSkipSwipe) { return; }
 
@@ -74,7 +74,7 @@ namespace NicoPlayerHohoema.Views.Behaviors
             e.Handled = true;
         }
 
-        void AssociatedObject_ManipulationCompleted(object sender, Windows.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e)
+        void AssociatedObject_ManipulationCompleted(object sender, Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e)
         {
             NowSwiping = false;
 
@@ -86,45 +86,45 @@ namespace NicoPlayerHohoema.Views.Behaviors
             e.Handled = true;
         }
 
-        void InitializeSwipe(Windows.UI.Input.ManipulationDelta cumulative)
+        void InitializeSwipe(Microsoft.UI.Input.ManipulationDelta cumulative)
         {
             SwipeAmount = 0;
         }
 
-        void UpdateSwipe(Windows.UI.Input.ManipulationDelta cumulative)
+        void UpdateSwipe(Microsoft.UI.Input.ManipulationDelta cumulative)
         {
             double swipeAmount = 0.0;
             switch (AssociatedObject.ManipulationMode)
             {
-                case Windows.UI.Xaml.Input.ManipulationModes.None:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.None:
                     break;
-                case Windows.UI.Xaml.Input.ManipulationModes.TranslateX:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.TranslateX:
                     swipeAmount = cumulative.Translation.X;
                     break;
-                case Windows.UI.Xaml.Input.ManipulationModes.TranslateY:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.TranslateY:
                     swipeAmount = cumulative.Translation.Y;
                     break;
-                case Windows.UI.Xaml.Input.ManipulationModes.TranslateRailsX:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.TranslateRailsX:
                     swipeAmount = cumulative.Translation.X;
                     break;
-                case Windows.UI.Xaml.Input.ManipulationModes.TranslateRailsY:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.TranslateRailsY:
                     swipeAmount = cumulative.Translation.Y;
                     break;
-                case Windows.UI.Xaml.Input.ManipulationModes.Rotate:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.Rotate:
                     swipeAmount = cumulative.Rotation;
                     break;
-                case Windows.UI.Xaml.Input.ManipulationModes.Scale:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.Scale:
                     swipeAmount = cumulative.Scale;
                     break;
-                case Windows.UI.Xaml.Input.ManipulationModes.TranslateInertia:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.TranslateInertia:
                     break;
-                case Windows.UI.Xaml.Input.ManipulationModes.RotateInertia:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.RotateInertia:
                     break;
-                case Windows.UI.Xaml.Input.ManipulationModes.ScaleInertia:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.ScaleInertia:
                     break;
-                case Windows.UI.Xaml.Input.ManipulationModes.All:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.All:
                     break;
-                case Windows.UI.Xaml.Input.ManipulationModes.System:
+                case Microsoft.UI.Xaml.Input.ManipulationModes.System:
                     break;
                 default:
                     break;

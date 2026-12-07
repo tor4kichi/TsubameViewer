@@ -7,7 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
   
   xmlns:i="using:Microsoft.Xaml.Interactivity"
-  xmlns:wst="using:WindowsStateTriggers" 
+   xmlns:wst="using:CommunityToolkit.WinUI" 
   xmlns:viewModels="using:TsubameViewer.ViewModels"
   xmlns:i18nExt="using:I18NPortable.Xaml.Extensions"
   xmlns:navigationVM="using:TsubameViewer.ViewModels.PageNavigation" 

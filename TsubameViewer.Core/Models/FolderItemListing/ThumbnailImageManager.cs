@@ -39,8 +39,8 @@ using Windows.Storage.FileProperties;
 using Windows.Storage.Search;
 using Windows.Storage.Streams;
 using Windows.System;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 
 #nullable enable
@@ -789,7 +789,7 @@ public sealed class ThumbnailImageManager
             }
         }
 
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_APP_SDK
 
         var file = await GetCoverThumbnailImageAsync(folder, ct);
         if (file == null) { return Stream.Null; }
@@ -1704,7 +1704,7 @@ public sealed class ThumbnailImageManager
 
     public async Task<GenerateSecondaryTileThumbnailResult?> GenerateSecondaryThumbnailImageAsync(StorageFolder folder, string tileId, CancellationToken ct)
     {
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_APP_SDK
         var query = folder.CreateFileQueryWithOptions(new QueryOptions(CommonFileQuery.OrderByName, SupportedFileTypesHelper.GetAllSupportedFileExtensions()) { FolderDepth = FolderDepth.Deep });
         var count = await query.GetItemCountAsync().AsTask(ct);
 

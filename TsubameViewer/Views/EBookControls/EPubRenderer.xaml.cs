@@ -14,14 +14,17 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using TsubameViewer.Core.Helpers;
 using TsubameViewer.Core.Models.EBook;
+using TsubameViewer.Views.Helpers;
 using Windows.Foundation;
+using Windows.Storage;
 using Windows.UI;
 using Windows.UI.Core;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using ZLinq;
+using CommunityToolkit.WinUI;
 
 #nullable enable
 namespace TsubameViewer.Views.EBookControls;
@@ -71,7 +74,7 @@ public sealed partial class EPubRenderer : UserControl
     }
 
     public static readonly DependencyProperty PageBackgroundColorProperty =
-        DependencyProperty.Register("PageBackgroundColor", typeof(Color), typeof(EPubRenderer), new PropertyMetadata(Colors.Transparent, OnSomeStylePropertyChanged));
+        DependencyProperty.Register("PageBackgroundColor", typeof(Color), typeof(EPubRenderer), new PropertyMetadata(Windows.UI.Color.FromArgb(0, 0, 0, 0), OnSomeStylePropertyChanged));
 
 
 
@@ -205,7 +208,7 @@ public sealed partial class EPubRenderer : UserControl
     }
 
     public static readonly DependencyProperty FontColorProperty =
-        DependencyProperty.Register("FontColor", typeof(Color), typeof(EPubRenderer), new PropertyMetadata(Colors.Transparent, OnSomeStylePropertyChanged));
+        DependencyProperty.Register("FontColor", typeof(Color), typeof(EPubRenderer), new PropertyMetadata(Windows.UI.Color.FromArgb(0, 0, 0, 0), OnSomeStylePropertyChanged));
 
 
 
@@ -228,28 +231,25 @@ public sealed partial class EPubRenderer : UserControl
     public static readonly DependencyProperty PageHtmlProperty =
         DependencyProperty.Register("PageHtml", typeof(XmlDocument), typeof(EPubRenderer), new PropertyMetadata(null, OnPageHtmlPropertyChanged ));
 
-    static void OnPageHtmlPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    static async void OnPageHtmlPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        task((EPubRenderer)d, e).FireAndForgetSafe();
-        async Task task(EPubRenderer _this, DependencyPropertyChangedEventArgs e)
-        {
-            using var _ = await _domUpdateLock.LockAsync(default);
-            await _this.EnsureWebViewInitializedAsync();
-            _this.AttachNavigationEvents();
+        var _this = (EPubRenderer)d;
+        using var _ = await _domUpdateLock.LockAsync(default);
+        await _this.EnsureWebViewInitializedAsync();
 
-            _this._sw.Restart();
-            if (e.NewValue is XmlDocument newPageHtml)
-            {
-                _this._innerCurrentPage = 0;
-                _this._innerPageCount = 0;
-                _this.ContentRefreshStarting?.Invoke(_this, EventArgs.Empty);
-                _this.WebView.NavigateToString(_this.ToStyleEmbedHtml(newPageHtml));
-            }
-            else
-            {
-                _this.WebView.NavigateToString(string.Empty);
-            }
+        _this._sw.Restart();
+        if (e.NewValue is XmlDocument newPageHtml)
+        {
+            _this._innerCurrentPage = 0;
+            _this._innerPageCount = 0;
+            _this.ContentRefreshStarting?.Invoke(_this, EventArgs.Empty);
+            _this.WebView.NavigateToString(_this.ToStyleEmbedHtml(newPageHtml));
         }
+        else
+        {
+            _this.WebView.NavigateToString(string.Empty);
+        }
+
     }
 
     readonly Stopwatch _sw = new Stopwatch();
@@ -466,9 +466,18 @@ public sealed partial class EPubRenderer : UserControl
     {
         this.InitializeComponent();
 
+        WebView.CoreWebView2Initialized += WebView_CoreWebView2Initialized;
         Loaded += EPubRenderer_Loaded;
         Unloaded += EPubRenderer_Unloaded;
         ActualThemeChanged += EPubRenderer_ActualThemeChanged;
+    }
+
+    void WebView_CoreWebView2Initialized(WebView2 sender, CoreWebView2InitializedEventArgs args)
+    {
+        if (args.Exception != null)
+        {
+            Debug.WriteLine($"WebView2 initialization event failed (HRESULT 0x{args.Exception.HResult:X8}): {args.Exception}");
+        }
     }
 
     void EPubRenderer_ActualThemeChanged(FrameworkElement sender, object args)
@@ -485,6 +494,17 @@ public sealed partial class EPubRenderer : UserControl
     IDisposable? _compositeDisposable;
     Task? _webViewInitializationTask;
     bool _navigationEventsAttached;
+    static readonly Lazy<Task<CoreWebView2Environment>> _webViewEnvironment = new(CreateWebViewEnvironmentAsync);
+
+    static async Task<CoreWebView2Environment> CreateWebViewEnvironmentAsync()
+    {
+        CoreWebView2EnvironmentOptions environmentOptions = new CoreWebView2EnvironmentOptions();
+        environmentOptions.AdditionalBrowserArguments = "--disable-features=msSmartScreenProtection";
+        
+        string browserExecutableFolder = Path.Combine(ApplicationData.Current.LocalCacheFolder.Path, "Browser");
+        string userDataFolder = Path.Combine(ApplicationData.Current.LocalCacheFolder.Path, "WebView2");
+        return await CoreWebView2Environment.CreateWithOptionsAsync(browserExecutableFolder, userDataFolder, environmentOptions);
+    }
 
     Task EnsureWebViewInitializedAsync()
     {
@@ -493,10 +513,23 @@ public sealed partial class EPubRenderer : UserControl
 
     async Task InitializeWebViewAsync()
     {
-        await WebView.EnsureCoreWebView2Async();
-        var coreWebView2 = WebView.CoreWebView2;
-        coreWebView2.AddWebResourceRequestedFilter("https://dummy.com/*", CoreWebView2WebResourceContext.All);
-        coreWebView2.WebResourceRequested += WebView_WebResourceRequested;
+        string initializationStage = "environment creation";
+        try
+        {
+            CoreWebView2Environment environment = await _webViewEnvironment.Value;
+            initializationStage = "WebView2 control initialization";
+            await WebView.EnsureCoreWebView2Async();
+            var coreWebView2 = WebView.CoreWebView2
+                ?? throw new InvalidOperationException("EnsureCoreWebView2Async returned, but CoreWebView2 is null. See the CoreWebView2Initialized event output for the initialization exception.");
+            coreWebView2.AddWebResourceRequestedFilter("https://dummy.com/*", CoreWebView2WebResourceContext.All);
+            coreWebView2.WebResourceRequested += WebView_WebResourceRequested;
+            AttachNavigationEvents();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"WebView2 {initializationStage} failed (HRESULT 0x{ex.HResult:X8}): {ex}");
+            throw;
+        }
     }
 
     void AttachNavigationEvents()
@@ -521,17 +554,14 @@ public sealed partial class EPubRenderer : UserControl
 
     async void EPubRenderer_Loaded(object sender, RoutedEventArgs e)
     {
-        await EnsureWebViewInitializedAsync();
-        AttachNavigationEvents();
-
         DisposableBuilder db = new();
         var dispatcher = Dispatcher;
         
         _isFirstContent = true;
 
         R3.Observable.Merge(
-            Window.Current.ObserveSizeChanged().AsUnitObservable(),
-            this.ObserveSizeChanged().AsUnitObservable()            
+            this.GetWindow().ObserveSizeChanged().AsUnitObservable(),
+            this.ObserveSizeChanged().AsUnitObservable()
             )
             .DebounceFrame(1)
             .Where(x => !_isFirstContent)            

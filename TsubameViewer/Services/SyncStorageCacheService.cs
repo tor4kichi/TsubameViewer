@@ -15,8 +15,8 @@ using TsubameViewer.Core.Models.ImageViewer;
 using TsubameViewer.Core.Models.SourceFolders;
 using Windows.Devices.Geolocation;
 using Windows.Storage;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Shapes;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Shapes;
 
 namespace TsubameViewer.Core.Models.Maintenance;
 
@@ -55,7 +55,6 @@ public sealed class SyncStorageCacheService :
     private readonly LocalBookmarkRepository _bookmarkManager;
     private readonly FolderContainerTypeManager _folderContainerTypeManager;
     private readonly IThumbnailImageMaintenanceService _thumbnailImageMaintenanceService;
-    private readonly ISecondaryTileManager _secondaryTileManager;
     private readonly LastIntractItemRepository _folderLastIntractItemManager;
     private readonly DisplaySettingsByPathRepository _displaySettingsByPathRepository;
     private readonly ArchiveFileInnerStructureCache _archiveFileInnerStructureCache;
@@ -70,7 +69,6 @@ public sealed class SyncStorageCacheService :
         LocalBookmarkRepository bookmarkManager,
         FolderContainerTypeManager folderContainerTypeManager,
         IThumbnailImageMaintenanceService thumbnailImageMaintenanceService,
-        ISecondaryTileManager secondaryTileManager,
         LastIntractItemRepository folderLastIntractItemManager,
         DisplaySettingsByPathRepository displaySettingsByPathRepository,
         ArchiveFileInnerStructureCache archiveFileInnerStructureCache,
@@ -85,7 +83,6 @@ public sealed class SyncStorageCacheService :
         _bookmarkManager = bookmarkManager;
         _folderContainerTypeManager = folderContainerTypeManager;
         _thumbnailImageMaintenanceService = thumbnailImageMaintenanceService;
-        _secondaryTileManager = secondaryTileManager;
         _folderLastIntractItemManager = folderLastIntractItemManager;
         _displaySettingsByPathRepository = displaySettingsByPathRepository;
         _archiveFileInnerStructureCache = archiveFileInnerStructureCache;
@@ -120,10 +117,7 @@ public sealed class SyncStorageCacheService :
         // 直接FindByIdするとLiteDatabaseがエラーを起こす（BsonExpression変換中のエラー）
         try
         {
-            var tasks = new[] {
-                _thumbnailImageMaintenanceService.FolderChangedAsync(oldPath, newPath),
-                _secondaryTileManager.RemoveSecondaryTile(newPath)
-            };
+            var thumbnailTask = _thumbnailImageMaintenanceService.FolderChangedAsync(oldPath, newPath);
 
             _displaySettingsByPathRepository.PathChanged(oldPath, newPath);
             _bookmarkManager.PathChanged(oldPath, newPath);
@@ -135,7 +129,7 @@ public sealed class SyncStorageCacheService :
 
             _folderLastIntractItemManager.Remove(oldPath);
 
-            await Task.WhenAll(tasks);
+            await thumbnailTask;
 
             Debug.WriteLine($"Done folder change process.");
         }
@@ -301,10 +295,7 @@ public sealed class SyncStorageCacheService :
     {
         Debug.WriteLine($"対象パス以下の全てのデータを除去します {path}");
 
-        var tasks = new[] {
-            _thumbnailImageMaintenanceService.DeleteAllThumbnailUnderPathAsync(path),
-            _secondaryTileManager.RemoveSecondaryTile(path)
-        };
+        var thumbnailTask = _thumbnailImageMaintenanceService.DeleteAllThumbnailUnderPathAsync(path);
 
         _recentlyAccessRepository.DeleteAllUnderPath(path);
         _bookmarkManager.RemoveAllBookmarkUnderPath(path);
@@ -315,7 +306,7 @@ public sealed class SyncStorageCacheService :
         _folderStructureFilesRepository.FolderRemoved(path);
         _albamRepository.DeleteAlbamItemsUnderPath(path);
 
-        await Task.WhenAll(tasks);
+        await thumbnailTask;
         Debug.WriteLine($"対象パス以下の全てのデータを除去完了 {path}");
         _messenger.Send(new StroageItemAccessRemovedMessage(path));
     }
@@ -325,10 +316,7 @@ public sealed class SyncStorageCacheService :
     {
         Debug.WriteLine($"対象パスのデータを除去します {path}");
 
-        var tasks = new[] {
-            _thumbnailImageMaintenanceService.DeleteThumbnailFromPathAsync(path),
-            _secondaryTileManager.RemoveSecondaryTile(path)
-        };
+        var thumbnailTask = _thumbnailImageMaintenanceService.DeleteThumbnailFromPathAsync(path);
 
         _recentlyAccessRepository.Delete(path);
         _bookmarkManager.RemoveBookmark(path);
@@ -339,7 +327,7 @@ public sealed class SyncStorageCacheService :
         _folderStructureFilesRepository.FileRemoved(path);
         _albamRepository.DeleteAlbamItemsUnderPath(path);
 
-        await Task.WhenAll(tasks);
+        await thumbnailTask;
         Debug.WriteLine($"対象パスのデータを除去完了 {path}");
         _messenger.Send(new StroageItemAccessRemovedMessage(path));
     }

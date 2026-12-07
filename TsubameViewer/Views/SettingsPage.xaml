@@ -6,7 +6,7 @@
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:uwpControls="using:CommunityToolkit.WinUI.Controls"
       xmlns:tt="using:TsubameViewer.Views.TemplateSelector"
-      xmlns:wst="using:WindowsStateTriggers"
+       xmlns:wst="using:CommunityToolkit.WinUI"
       xmlns:vm="using:TsubameViewer.ViewModels"
       xmlns:i18Ext="using:I18NPortable.Xaml.Extensions"
       xmlns:winui="using:Microsoft.UI.Xaml.Controls"
@@ -56,7 +56,7 @@
                           uwpControls:DockPanel.Dock="Right"
                           Margin="0"
                           Padding="0"
-                          ctwu:FrameworkElementExtensions.Cursor="Hand"/>
+                          />
           </winUIControls:SettingsCard>
         </DataTemplate>
       </tt:SettingsItemTemplateSelector.ToggleSwitchSettingItem>
@@ -75,7 +75,7 @@
                       ItemTemplate="{StaticResource LocalizeTextTemplate}"
                       SelectionChanged="Segmented_SelectionChanged"
                       Loaded="ListView_Loaded"
-                      ctwu:FrameworkElementExtensions.Cursor="Hand"
+                      
                       MaxWidth="320">
               
             </ListView>
@@ -95,7 +95,7 @@
                                               Description="{x:Bind Path}">
                     <Button Content="{Binding Source=RemoveSourceFolderFromApp, Converter={StaticResource LocalizeConverter}}"
                             Command="{x:Bind DeleteStoredFolderCommand}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand" />
+                             />
                   </winUIControls:SettingsCard>
                 </DataTemplate>
               </winUIControls:SettingsExpander.ItemTemplate>
@@ -108,7 +108,7 @@
                                               Description="{x:Bind Path}">
                     <Button Content="{Binding Source=RemoveSourceFolderFromApp, Converter={StaticResource LocalizeConverter}}"
                             Command="{x:Bind DeleteStoredFolderCommand}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand" />
+                             />
                   </winUIControls:SettingsCard>
                 </DataTemplate>
               </winUIControls:SettingsExpander.ItemTemplate>
@@ -135,7 +135,7 @@
                     HorizontalAlignment="Right"
                     Visibility="{x:Bind IsVisible, Converter={StaticResource TrueToVisibleConverter}}"
                     Margin="0 16"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand" />
+                     />
           </winUIControls:SettingsCard>
         </DataTemplate>
       </tt:SettingsItemTemplateSelector.ButtonSettingItem>
@@ -145,7 +145,7 @@
             <ComboBox ItemsSource="{x:Bind ThemeItems}"
                       SelectedItem="{x:Bind SelectedTheme, Mode=TwoWay}"
                       HorizontalAlignment="Right"
-                      ctwu:FrameworkElementExtensions.Cursor="Hand">
+                      >
               <ComboBox.ItemTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding Converter={StaticResource LocalizeConverter}}" />
@@ -163,7 +163,7 @@
                         SelectedValue="{x:Bind SelectedLocale, Mode=OneWay}"
                         SelectionChanged="ComboBox_SelectionChanged"                        
                         HorizontalAlignment="Right"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand">
+                        >
                 <ComboBox.ItemTemplate>
                   <DataTemplate>
                     <TextBlock>
@@ -176,7 +176,7 @@
                       Command="{x:Bind RestartApplicationCommand}"
                       Visibility="{x:Bind IsRequireRestart, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}"
                       Margin="0 16 0 0"
-                      ctwu:FrameworkElementExtensions.Cursor="Hand"/>
+                      />
             </StackPanel>
           </winUIControls:SettingsCard>
         </DataTemplate>
@@ -222,7 +222,7 @@
                     MinWidth="240"
                     ThumbToolTipValueConverter="{StaticResource DoubleToPercentTextConverter}"
                     x:Name="MySlider"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand">
+                    >
               <Slider.Header>
                 <TextBlock Text="{Binding ElementName=MySlider, Path=Value, Converter={StaticResource DoubleToPercentTextConverter}}"
                            HorizontalAlignment="Right" 
@@ -268,12 +268,12 @@
                 Command="{x:Bind PurchaseAddonCommand}"
                 HorizontalAlignment="Stretch"
                 Style="{StaticResource AccentButtonStyle}"
-                ctwu:FrameworkElementExtensions.Cursor="Hand" />
+                 />
 
         <HyperlinkButton Content="{i18Ext:Localize Key=PurchaseAddon_ShowPurchaseHistory}"
                          NavigateUri="https://account.microsoft.com/billing/orders"
                          HorizontalAlignment="Stretch"
-                         ctwu:FrameworkElementExtensions.Cursor="Hand" />
+                          />
       </StackPanel>
     </Flyout>
 
@@ -337,7 +337,7 @@
         <StackPanel Orientation="Horizontal" Margin="0 0 0 8">
           <Button Command="{x:Bind BackNavigationRequestCommand}"
                   HorizontalAlignment="Left"
-                  ctwu:FrameworkElementExtensions.Cursor="Hand"
+                  
                   VerticalAlignment="Stretch">
             <SymbolIcon Symbol="Back"
                         />

@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Windows.Gaming.Input;
-using Windows.UI.Xaml;
+using Microsoft.UI.Xaml;
 using System.Threading;
 using Windows.UI.Core;
 using System.Diagnostics;
@@ -65,7 +65,7 @@ public class UINavigationManager : IDisposable
             _buttonHold[target] = TimeSpan.Zero;
         }
 
-        Window.Current.Activated += Current_Activated;
+        App.MainWindow.Activated += Current_Activated;
 
         UINavigationController.UINavigationControllerAdded += UINavigationController_UINavigationControllerAdded;
         UINavigationController.UINavigationControllerRemoved += UINavigationController_UINavigationControllerRemoved;
@@ -96,9 +96,9 @@ public class UINavigationManager : IDisposable
         }
     }
 
-    void Current_Activated(object sender, WindowActivatedEventArgs e)
+    void Current_Activated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs e)
     {
-        if (e.WindowActivationState == CoreWindowActivationState.Deactivated)
+        if (e.WindowActivationState == WindowActivationState.Deactivated)
         {
             DeactivatePolling();
         }

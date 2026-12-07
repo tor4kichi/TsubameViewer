@@ -22,11 +22,9 @@ using TsubameViewer.ViewModels.PageNavigation;
 using TsubameViewer.Views;
 using TsubameViewer.Views.Helpers;
 using Windows.ApplicationModel.Activation;
-using Windows.ApplicationModel.Core;
 using Windows.UI;
-using Windows.UI.ViewManagement;
-using Windows.UI.WindowManagement;
-using Windows.UI.Xaml;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
 using ApplicationTheme = TsubameViewer.ViewModels.ApplicationTheme;
 #nullable enable
 namespace TsubameViewer.Services;
@@ -37,9 +35,6 @@ public sealed class SecondaryWindowService
         NavigationStackRepository navigationStackRepository,
         ApplicationSettings applicationSettings)
     {
-        var appView = ApplicationView.GetForCurrentView();
-        _primaryWindow = new PrimaryWindowFacade(appView, CoreApplication.GetCurrentView().TitleBar);
-        appView.Consolidated += AppView_Consolidated;
         _navigationStackRepository = navigationStackRepository;
         _applicationSettings = applicationSettings;
         
@@ -64,15 +59,9 @@ public sealed class SecondaryWindowService
             
     }
 
-    private void AppView_Consolidated(ApplicationView sender, ApplicationViewConsolidatedEventArgs args)
-    {        
-        foreach (var context in _appWindows)
-        {
-            _ = context.AppWindow.CloseAsync();
-        }
-    }
 
-    readonly PrimaryWindowFacade _primaryWindow;
+    PrimaryWindowFacade? __primaryWindow;
+    PrimaryWindowFacade _primaryWindow => __primaryWindow ??= new PrimaryWindowFacade(App.MainWindow, App.MainWindow.AppWindow);
     readonly NavigationStackRepository _navigationStackRepository;
     private readonly ApplicationSettings _applicationSettings;
     private readonly IDisposable _dispoable;
@@ -97,6 +86,10 @@ public sealed class SecondaryWindowService
         };
 
         var titleBar = appWindow.TitleBar;
+        if (!AppWindowTitleBar.IsCustomizationSupported())
+        {
+            return;
+        }
         if (actualTheme == ApplicationTheme.Light)
         {
             titleBar.ButtonBackgroundColor = Color.FromArgb(0x55, 0xF6, 0xF8, 0xFB);
@@ -119,14 +112,17 @@ public sealed class SecondaryWindowService
 
     async Task<SecondaryWindowItem> CreateNewWindowAsync(string pageName, INavigationParameters navigationParameters)
     {
-        var appWindow = await AppWindow.TryCreateAsync();
+        SecondaryWindowItem context = App.Current.InitializeAppWindow();
+        var appWindow = context.AppWindow;
 
         const int defaultWidth = 1280;
         const int defaultHeight = 720;
-        appWindow.RequestSize(new Windows.Foundation.Size(defaultWidth, defaultHeight));
-        appWindow.TitleBar.ExtendsContentIntoTitleBar = true;
+        appWindow.Resize(new Windows.Graphics.SizeInt32(defaultWidth, defaultHeight));
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            appWindow.TitleBar.ExtendsContentIntoTitleBar = true;
+        }
         RefreshTitleBarButtonColors(appWindow, _applicationSettings.Theme);        
-        SecondaryWindowItem context = (App.Current as App).InitializeAppWindow(appWindow);
         context.AppShell._secondaryWindowService = this;
         context.AppShell._windowContext = context;
         context.AppShell.RequestedTheme = _applicationSettings.Theme switch
@@ -143,16 +139,16 @@ public sealed class SecondaryWindowService
             {
                 context.TryEnterFullScreenMode();
             }
-            navigationParameters.SetNavigationMode(Windows.UI.Xaml.Navigation.NavigationMode.New);
+            navigationParameters.SetNavigationMode(Microsoft.UI.Xaml.Navigation.NavigationMode.New);
             context.IsDisplay = true;
-            appWindow.Closed += (s, e) =>
+            context.Window.Closed += (s, e) =>
             {                
                 _ = context.ClearNavigationAsync();
                 context.IsDisplay = false;
                 _appWindows.Remove(context);
                 if (_appWindows.Count == 0
                     && _defaultWindowItem != null
-                    && e.Reason == AppWindowClosedReason.UserInitiated)
+                    && !context.IsCloseRequestedByService)
                 {
                     _defaultWindowItem = null;
                     _navigationStackRepository.ClearViewerNavigationEntry();
@@ -163,7 +159,7 @@ public sealed class SecondaryWindowService
 
             _appWindows.Add(context);
 
-            await appWindow.TryShowAsync();
+            await context.ShowAsync();
             await Observable.NextFrame().WaitAsync(); // ウィンドウのレイアウト完了まで待機したい
             await context.NavigateAsync(pageName, navigationParameters);
 
@@ -179,7 +175,7 @@ public sealed class SecondaryWindowService
     {
         if (_appWindows.FirstOrDefault() is not { } context) { return false; }
         await context.ClearNavigationAsync();
-        parameters.SetNavigationMode(Windows.UI.Xaml.Navigation.NavigationMode.New);
+        parameters.SetNavigationMode(Microsoft.UI.Xaml.Navigation.NavigationMode.New);
         _nowCreatingAppWindow = context;
         try
         {
@@ -244,7 +240,7 @@ public sealed class SecondaryWindowService
     {
         if (context is SecondaryWindowItem secondaryWindow)
         {
-            await secondaryWindow.AppWindow.CloseAsync();
+            secondaryWindow.Close();
             await _primaryWindow.ShowAsync();
         }
     }
@@ -252,6 +248,8 @@ public sealed class SecondaryWindowService
 
 public interface IWindowManagementAware : INotifyPropertyChanged
 {
+    Window Window { get; }
+    AppWindow AppWindow { get; }
     bool IsPrimary { get; }
     bool IsSecondary { get; }
     bool IsActive { get; }
@@ -268,72 +266,72 @@ public interface IWindowManagementAware : INotifyPropertyChanged
 
 public sealed partial class PrimaryWindowFacade : ObservableObject, IWindowManagementAware
 {
-    readonly ApplicationView _appView;
-    readonly CoreApplicationViewTitleBar _titleBar;
+    readonly Window _window;
+    readonly AppWindow _appWindow;
 
-    public PrimaryWindowFacade(ApplicationView appView, CoreApplicationViewTitleBar titleBar)
+    public Window Window => _window;
+    public AppWindow AppWindow => _appWindow;
+
+    public PrimaryWindowFacade(Window window, AppWindow appWindow)
     {
-        _appView = appView;
-        _titleBar = titleBar;
-        _titleBar.IsVisibleChanged += _titleBar_IsVisibleChanged;
-        _appView.VisibleBoundsChanged += _appView_VisibleBoundsChanged;
-        Window.Current.SizeChanged += Current_SizeChanged;
-        Window.Current.Activated += Current_Activated;
+        _window = window;
+        _appWindow = appWindow;
+        _appWindow.Changed += AppWindow_Changed;
+        _window.SizeChanged += Current_SizeChanged;
+        _window.Activated += Current_Activated;
     }
 
-    private void _appView_VisibleBoundsChanged(ApplicationView sender, object args)
+    private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        OnPropertyChanged(nameof(IsFullScreenMode));
+        OnPropertyChanged(nameof(NowDisplayTitleBar));
+    }
+
+    private void Current_SizeChanged(object sender, Microsoft.UI.Xaml.WindowSizeChangedEventArgs e)
     {
         OnPropertyChanged(nameof(IsFullScreenMode));
     }
 
-    private void Current_SizeChanged(object sender, Windows.UI.Core.WindowSizeChangedEventArgs e)
+    private void Current_Activated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs e)
     {
-        OnPropertyChanged(nameof(IsFullScreenMode));
-    }
-
-    private void Current_Activated(object sender, Windows.UI.Core.WindowActivatedEventArgs e)
-    {
-        IsActive = e.WindowActivationState != Windows.UI.Core.CoreWindowActivationState.Deactivated;
+        IsActive = e.WindowActivationState != WindowActivationState.Deactivated;
     }
 
     [ObservableProperty]
     bool _isActive = true;
 
-    private void _titleBar_IsVisibleChanged(CoreApplicationViewTitleBar sender, object args)
-    {
-        NowDisplayTitleBar = sender.IsVisible;
-        OnPropertyChanged(nameof(NowDisplayTitleBar));
-        OnPropertyChanged(nameof(IsFullScreenMode));
-    }
-
-    public bool NowDisplayTitleBar { get; private set; }
+    public bool NowDisplayTitleBar => _appWindow.IsVisible && !IsFullScreenMode;
 
     public bool IsPrimary => true;
     public bool IsSecondary => false;
 
-    public bool IsFullScreenMode => _appView.IsFullScreenMode;
+    public bool IsFullScreenMode => _appWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
     
     public bool TryEnterFullScreenMode()
     {
-        var result = _appView.TryEnterFullScreenMode();
+        _appWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+        var result = IsFullScreenMode;
         OnPropertyChanged(nameof(IsFullScreenMode));
         return result;
     }
 
     public void ExitFullScreenMode()
     {
-        _appView.ExitFullScreenMode();
+        _appWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
         OnPropertyChanged(nameof(IsFullScreenMode));
     }
 
     public async Task ShowAsync()
     {
-        await ApplicationViewSwitcher.TryShowAsStandaloneAsync(_appView.Id);
+        _window.Activate();
+        await Task.CompletedTask;
     }
 
     public Observable<bool> CreateVisibilityObserver()
     {
-        return Window.Current.ObserveVisibilityChanged().Select(x => x.Visible);
+        return _appWindow.ObserveChanged()
+            .Where(x => x.EventArgs.DidVisibilityChange)
+            .Select(x => x.Sender.IsVisible);
     }
 }
 
@@ -350,36 +348,29 @@ public sealed partial class SecondaryWindowItem : ObservableObject, IWindowManag
 
     public bool TryEnterFullScreenMode()
     {
-        var result = AppWindow.Presenter.RequestPresentation(AppWindowPresentationKind.FullScreen);
-        if (!result)
-        {
-            Debug.WriteLine("Failed to enter full screen mode for the secondary window.");
-        }
-        IsFullScreenMode = AppWindow.Presenter.GetConfiguration().Kind == AppWindowPresentationKind.FullScreen;
-        return result;
+        AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+        IsFullScreenMode = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+        return IsFullScreenMode;
     }
 
     public void ExitFullScreenMode()
     {
-        if (!AppWindow.Presenter.RequestPresentation(AppWindowPresentationKind.Default))
-        {
-            Debug.WriteLine("Failed to exit full screen mode for the secondary window.");
-        }
-        IsFullScreenMode = AppWindow.Presenter.GetConfiguration().Kind == AppWindowPresentationKind.FullScreen;
+        AppWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
+        IsFullScreenMode = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
     }
 
     #endregion
     private bool _isFocused;
     public bool IsFocused => _isFocused && IsDisplay;
 
-    public SecondaryWindowItem(AppWindow appWindow, SecondaryAppShell appShell)
+    public SecondaryWindowItem(AppWindow appWindow, Window window, SecondaryAppShell appShell)
     {
         AppWindow = appWindow;
+        Window = window;
         AppShell = appShell;
         AppWindow.Changed += AppWindow_Changed;
-        var config = AppWindow.Presenter.GetConfiguration();
-        _isFullScreenMode = config.Kind == AppWindowPresentationKind.FullScreen;
-        NowDisplayTitleBar = AppWindow.TitleBar.IsVisible;
+        _isFullScreenMode = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+        NowDisplayTitleBar = AppWindow.IsVisible && !_isFullScreenMode;
         if (appShell != null)
         {
             appShell.GotFocus += (s, e) =>
@@ -397,24 +388,29 @@ public sealed partial class SecondaryWindowItem : ObservableObject, IWindowManag
     public bool NowDisplayTitleBar { get; private set; }
     private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
     {
-        if (args.DidTitleBarChange)
-        {
-            NowDisplayTitleBar = sender.TitleBar.IsVisible;
-            OnPropertyChanged(nameof(NowDisplayTitleBar));
-        }
-        IsFullScreenMode = sender.Presenter.GetConfiguration().Kind == AppWindowPresentationKind.FullScreen;
+        NowDisplayTitleBar = sender.IsVisible && sender.Presenter.Kind != AppWindowPresenterKind.FullScreen;
+        OnPropertyChanged(nameof(NowDisplayTitleBar));
+        IsFullScreenMode = sender.Presenter.Kind == AppWindowPresenterKind.FullScreen;
     }
 
     public void ForceUpdateDisplayStatus()
     {
-        NowDisplayTitleBar = AppWindow.TitleBar.IsVisible;
+        NowDisplayTitleBar = AppWindow.IsVisible && AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen;
         OnPropertyChanged(nameof(NowDisplayTitleBar));
-        IsFullScreenMode = AppWindow.Presenter.GetConfiguration().Kind == AppWindowPresentationKind.FullScreen;
+        IsFullScreenMode = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
     }
 
     public bool IsDisplay { get; set; }
     public AppWindow AppWindow { get; }
+    public Window Window { get; }
     public SecondaryAppShell AppShell { get; }
+    public bool IsCloseRequestedByService { get; private set; }
+
+    public void Close()
+    {
+        IsCloseRequestedByService = true;
+        Window.Close();
+    }
 
     [ObservableProperty]
     string _title = "";
@@ -436,7 +432,8 @@ public sealed partial class SecondaryWindowItem : ObservableObject, IWindowManag
 
     public async Task ShowAsync()
     {
-        await AppWindow.TryShowAsync();
+        Window.Activate();
+        await Task.CompletedTask;
     }
 
     public Observable<bool> CreateVisibilityObserver()

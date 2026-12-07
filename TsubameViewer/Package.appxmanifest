@@ -2,17 +2,15 @@
 
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
-  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
-  IgnorableNamespaces="uap mp uap3">
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  IgnorableNamespaces="uap uap3 uap10">
 
   <Identity
     Name="18803tor4kichi.TsubameViewer"
     Publisher="CN=DFF1CEA0-5963-4197-8676-6105C5E8CE4B"
-    Version="2.7.1.0" />
-
-  <mp:PhoneIdentity PhoneProductId="37bb45e3-5324-4790-b288-51560417bde3" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
+    Version="3.0.0.0" />
 
   <Properties>
     <DisplayName>TsubameViewer</DisplayName>
@@ -21,7 +19,7 @@
   </Properties>
 
   <Dependencies>
-    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.0.0" MaxVersionTested="10.0.0.0" />
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
 
   <Resources>
@@ -31,7 +29,9 @@
   <Applications>
     <Application Id="App"
       Executable="TsubameViewer.exe"
-      EntryPoint="TsubameViewer.App">
+      EntryPoint="Windows.PartialTrustApplication"
+      uap10:TrustLevel="appContainer"
+      uap10:RuntimeBehavior="packagedClassicApp">
       <uap:VisualElements
         DisplayName="TsubameViewer"
         Square150x150Logo="Assets\Square150x150Logo.png"

@@ -4,13 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Windows.Devices.Input;
 using Windows.Foundation;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Windows.UI.Core;
-using Windows.UI.WindowManagement;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Input;
 
 namespace R3.Extensions;
 
@@ -37,20 +36,6 @@ public static class ObservableEventExtensions
         );
     }
 
-    public static Observable<EventPattern<CoreWindow, KeyEventArgs>> ObserveKeyDown(this CoreWindow coreWindow)
-    {
-        return FromTypedEvent<CoreWindow, KeyEventArgs>(
-            h => coreWindow.KeyDown += h,
-            h => coreWindow.KeyDown -= h);
-    }
-
-    public static Observable<EventPattern<CoreWindow, KeyEventArgs>> ObserveKeyUp(this CoreWindow coreWindow)
-    {
-        return FromTypedEvent<CoreWindow, KeyEventArgs>(
-            h => coreWindow.KeyUp += h,
-            h => coreWindow.KeyUp -= h);
-    }
-
     public static Observable<KeyRoutedEventArgs> ObserveKeyDown(this FrameworkElement control)
     {        
         return Observable.FromEvent<KeyEventHandler, KeyRoutedEventArgs>(
@@ -67,14 +52,6 @@ public static class ObservableEventExtensions
             h => control.KeyUp -= h);
     }
 
-    public static Observable<EventPattern<MouseDevice, MouseEventArgs>> ObserveMouseMoved(this MouseDevice mouseDevice)
-    {
-        return ObservableEventExtensions.FromTypedEvent<MouseDevice, MouseEventArgs>(
-            h => mouseDevice.MouseMoved += h,
-            h => mouseDevice.MouseMoved -= h
-            );
-    }
-
     public static Observable<TappedRoutedEventArgs> ObserveTapped(this FrameworkElement control)
     {
         return Observable.FromEvent<TappedEventHandler, TappedRoutedEventArgs>(
@@ -83,28 +60,37 @@ public static class ObservableEventExtensions
             h => control.Tapped -= h);
     }
 
-    public static Observable<WindowActivatedEventArgs> ObserveActivated(this Window window)
+    public static Observable<Microsoft.UI.Xaml.WindowActivatedEventArgs> ObserveActivated(this Window window)
     {
-        return Observable.FromEvent<WindowActivatedEventHandler, WindowActivatedEventArgs>(
+        return Observable.FromEvent<TypedEventHandler<object, Microsoft.UI.Xaml.WindowActivatedEventArgs>, Microsoft.UI.Xaml.WindowActivatedEventArgs>(
             conversion => (sender, args) => conversion(args),
             h => window.Activated += h,
             h => window.Activated -= h);
     }
 
-    public static Observable<WindowSizeChangedEventArgs> ObserveSizeChanged(this Window window)
+    public static Observable<Microsoft.UI.Xaml.WindowSizeChangedEventArgs> ObserveSizeChanged(this Window window)
     {
-        return Observable.FromEvent<WindowSizeChangedEventHandler, WindowSizeChangedEventArgs>(
+        return Observable.FromEvent<TypedEventHandler<object, Microsoft.UI.Xaml.WindowSizeChangedEventArgs>, Microsoft.UI.Xaml.WindowSizeChangedEventArgs>(
             conversion => (sender, args) => conversion(args),
             h => window.SizeChanged += h,
             h => window.SizeChanged -= h);
     }
 
-    public static Observable<VisibilityChangedEventArgs> ObserveVisibilityChanged(this Window window)
+    public static Observable<Microsoft.UI.Xaml.WindowVisibilityChangedEventArgs> ObserveVisibilityChanged(this Window window)
     {
-        return Observable.FromEvent<WindowVisibilityChangedEventHandler, VisibilityChangedEventArgs>(
+        return Observable.FromEvent<TypedEventHandler<object, Microsoft.UI.Xaml.WindowVisibilityChangedEventArgs>, Microsoft.UI.Xaml.WindowVisibilityChangedEventArgs>(
             conversion => (sender, args) => conversion(args),
             h => window.VisibilityChanged += h,
             h => window.VisibilityChanged -= h);
+    }
+
+    public static Observable<PointerRoutedEventArgs> ObservePointerMoved(this Window window)
+    {                
+        if (window.Content is not FrameworkElement windowContent)
+        {
+            throw new InvalidOperationException("The window content must be set before observing pointer events.");
+        }
+        return windowContent.ObservePointerMoved();
     }
 
     public static Observable<EventPattern<AppWindow, AppWindowChangedEventArgs>> ObserveChanged(this AppWindow appWindow)
@@ -163,8 +149,8 @@ public static class ObservableEventExtensions
     {
         return Observable.FromEvent<PointerEventHandler, PointerRoutedEventArgs>(
             conversion => (sender, args) => conversion(args),
-            h => control.PointerMoved += h,
-            h => control.PointerMoved -= h);
+            h => control.AddHandler(UIElement.PointerMovedEvent, h, true),
+            h => control.RemoveHandler(UIElement.PointerMovedEvent, h));
     }
 
     public static Observable<PointerRoutedEventArgs> ObservePointerEntered(this FrameworkElement control)

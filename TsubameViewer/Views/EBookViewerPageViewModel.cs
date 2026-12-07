@@ -41,10 +41,10 @@ using Windows.Storage.Search;
 using Windows.Storage.Streams;
 using Windows.UI;
 using Windows.UI.ViewManagement;
-using Windows.UI.Xaml.Markup;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Media.Imaging;
-using Windows.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Navigation;
 using ZLinq;
 
 #nullable enable
@@ -176,8 +176,8 @@ public sealed partial class EBookViewerPageViewModel : NavigationAwareViewModelB
         EBookReaderSettings.RubySizeInPixel = EBookReaderSettings.DefaultRubySizeInPixel;
         EBookReaderSettings.FontFamily = null;
         EBookReaderSettings.RubyFontFamily = null;
-        EBookReaderSettings.BackgroundColor = Colors.Transparent;
-        EBookReaderSettings.ForegroundColor = Colors.Transparent;
+        EBookReaderSettings.BackgroundColor = Windows.UI.Color.FromArgb(0, 0, 0, 0);
+        EBookReaderSettings.ForegroundColor = Windows.UI.Color.FromArgb(0, 0, 0, 0);
     }
 
     readonly IMessenger _messenger;

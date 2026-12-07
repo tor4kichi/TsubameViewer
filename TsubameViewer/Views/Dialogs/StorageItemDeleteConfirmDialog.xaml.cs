@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Threading.Tasks;
 using TsubameViewer.Services;
-using Windows.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls;
 namespace TsubameViewer.Views.Dialogs;
 
 public sealed partial class StorageItemDeleteConfirmDialog : ContentDialog, IStorageItemDeleteConfirmation

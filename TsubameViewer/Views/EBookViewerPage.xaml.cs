@@ -26,14 +26,14 @@ using Windows.ApplicationModel.Core;
 using Windows.UI;
 using Windows.UI.Core;
 using Windows.UI.ViewManagement;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Media.Animation;
-using Windows.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Navigation;
 using ZLinq;
 
 #nullable enable
@@ -139,7 +139,6 @@ public sealed partial class EBookViewerPage : Page, ITitlebarContentAware
         EPubRenderer_2.Visibility = Visibility.Visible;
 
         R3.Observable.Merge(
-            Window.Current.ObserveSizeChanged().AsUnitObservable(),
             this.ObserveSizeChanged().AsUnitObservable().Skip(1)
             )         
             .ThrottleFirstFrame(1)
@@ -565,7 +564,7 @@ public sealed partial class EBookViewerPage : Page, ITitlebarContentAware
         if (ForegroundColorPicker.Color == _foregroundDefaultColor 
             || ForegroundColorPicker.Color.A == 0)
         {
-            _vm.EBookReaderSettings.ForegroundColor = Colors.Transparent;
+            _vm.EBookReaderSettings.ForegroundColor = Windows.UI.Color.FromArgb(0, 0, 0, 0);
         }
         else
         {

@@ -1,12 +1,14 @@
 ﻿using System;
-using Windows.UI.Core;
-using Windows.UI.Xaml;
-using Windows.Devices.Input;
+using Microsoft.UI.Xaml;
 using Microsoft.Xaml.Interactivity;
-using Windows.Foundation;
-using Windows.ApplicationModel.Core;
 using System.Diagnostics;
+using Windows.Foundation;
 using Windows.System;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml.Input;
+using R3.Extensions;
+using R3;
+using TsubameViewer.Views.Helpers;
 
 namespace TsubameViewer.Views.Behaviors
 {
@@ -35,10 +37,11 @@ namespace TsubameViewer.Views.Behaviors
     /// </summary>
     public class PointerCursolAutoHideBehavior : Behavior<FrameworkElement>
     {
-        // カーソルを元に戻すためのやつ
-        static CoreCursor _DefaultCursor;
-
-        Point _LastCursorPosition;
+        Window? _window;
+        UIElement? _windowContent;
+        IDisposable? _windowPointerMovedSubscription;
+        Point? _lastPointerPosition;
+        bool _isWindowActive = true;
 
         // 自動非表示のためのタイマー
         // DispatcherTimerはUIスレッドフレンドリーなタイマー
@@ -109,15 +112,8 @@ namespace TsubameViewer.Views.Behaviors
         #endregion
 
 
-        static bool GetIsWindowActive()
-        {
-            return Window.Current.CoreWindow.ActivationMode == CoreWindowActivationMode.ActivatedInForeground;
-        }
-
-
         public PointerCursolAutoHideBehavior()
         {
-            _DefaultCursor = new CoreCursor(CoreCursorType.Arrow, 0);
             _AutoHideTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
             _AutoHideTimer.Tick += AutoHideTimer_Tick;
             _AutoHideTimer.IsRepeating = false;
@@ -125,10 +121,8 @@ namespace TsubameViewer.Views.Behaviors
 
         protected override void OnAttached()
         {
-            _LastCursorPosition = GetPointerPosition();
-
             _AutoHideTimer.Interval = AutoHideDelay;
-            _IsCursorInsideAssociatedObject = IsCursorInWindow();
+            _IsCursorInsideAssociatedObject = false;
             _prevIsVisible = true;
             ResetAutoHideTimer();
 
@@ -137,21 +131,48 @@ namespace TsubameViewer.Views.Behaviors
             AssociatedObject.PointerEntered += AssociatedObject_PointerEntered;
             AssociatedObject.PointerExited += AssociatedObject_PointerExited;
 
-            Window.Current.Activated -= Current_Activated;
-            Window.Current.Activated += Current_Activated;
-
-            MouseDevice.GetForCurrentView().MouseMoved -= CursorSetter_MouseMoved;
-            MouseDevice.GetForCurrentView().MouseMoved += CursorSetter_MouseMoved;
-
+            AssociatedObject.Loaded -= AssociatedObject_Loaded;
+            AssociatedObject.Loaded += AssociatedObject_Loaded;
             AssociatedObject.Unloaded -= AssociatedObject_Unloaded;
             AssociatedObject.Unloaded += AssociatedObject_Unloaded;
 
             base.OnAttached();
         }
 
-        void Current_Activated(object sender, WindowActivatedEventArgs e)
+        void AssociatedObject_Loaded(object sender, RoutedEventArgs e)
         {
-            if (e.WindowActivationState != CoreWindowActivationState.Deactivated)
+            IsUnlaoded = false;
+            _window = AssociatedObject.GetWindow();
+            _windowContent = _window.Content as UIElement
+                ?? throw new InvalidOperationException("The window content must be a XAML element.");
+            _windowPointerMovedSubscription = App.MainWindow.ObservePointerMoved().Subscribe(WindowContent_PointerMoved);
+            _window.Activated -= Current_Activated;
+            _window.Activated += Current_Activated;
+            _IsCursorInsideAssociatedObject = PointerCursorHelper.IsPointerOverWindow(_window.AppWindow);
+            ResetAutoHideTimer();
+        }
+
+        void WindowContent_PointerMoved(PointerRoutedEventArgs args)
+        {
+            if (IsUnlaoded
+                || _windowContent is not { } windowContent
+                || args.Pointer.PointerDeviceType != PointerDeviceType.Mouse)
+            {
+                return;
+            }
+
+            var position = args.GetCurrentPoint(windowContent).Position;
+            if (_lastPointerPosition == position) { return; }
+            _lastPointerPosition = position;
+
+            CursorVisibilityChanged(true);
+            ResetAutoHideTimer();
+        }
+
+        void Current_Activated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs e)
+        {
+            _isWindowActive = e.WindowActivationState != WindowActivationState.Deactivated;
+            if (e.WindowActivationState != WindowActivationState.Deactivated)
             {
                 ResetAutoHideTimer();
             }
@@ -162,22 +183,35 @@ namespace TsubameViewer.Views.Behaviors
         {
             IsUnlaoded = true;
 
-            Window.Current.Activated -= Current_Activated;
-            MouseDevice.GetForCurrentView().MouseMoved -= CursorSetter_MouseMoved;
+            _window?.Activated -= Current_Activated;
+            _windowPointerMovedSubscription?.Dispose();
+            _windowPointerMovedSubscription = null;
+            if (_windowContent != null)
+            {
+                _windowContent = null;
+            }
+            _lastPointerPosition = null;
 
             _AutoHideTimer.Stop();
-            Window.Current.CoreWindow.PointerCursor = _DefaultCursor;
+            PointerCursorHelper.ShowArrow();
         }
 
         protected override void OnDetaching()
         {
             _AutoHideTimer.Stop();
-            RestoreCursorPosition();
             _prevIsVisible = true;
 
-            Window.Current.CoreWindow.PointerCursor = _DefaultCursor;
+            _window?.Activated -= Current_Activated;
+            _windowPointerMovedSubscription?.Dispose();
+            _windowPointerMovedSubscription = null;
+            if (_windowContent != null)
+            {
+                _windowContent = null;
+            }
+            PointerCursorHelper.ShowArrow();
             AssociatedObject.PointerEntered -= AssociatedObject_PointerEntered;
             AssociatedObject.PointerExited -= AssociatedObject_PointerExited;            
+            AssociatedObject.Loaded -= AssociatedObject_Loaded;
             AssociatedObject.Unloaded -= AssociatedObject_Unloaded;
 
             base.OnDetaching();
@@ -206,18 +240,13 @@ namespace TsubameViewer.Views.Behaviors
             {
                 if (isVisible)
                 {
-                    if (_DefaultCursor != null)
-                    {
-                        Window.Current.CoreWindow.PointerCursor = _DefaultCursor;
-                    }
-                    RestoreCursorPosition();
+                    PointerCursorHelper.ShowArrow();
 
                     Debug.WriteLineIf(IsDebugOutputEnabled, $"Show Mouse Cursor.");
                 }
                 else 
                 {
-                    Window.Current.CoreWindow.PointerCursor = null;
-                    RecordCursorPosition();
+                    PointerCursorHelper.Hide();
 
                     Debug.WriteLineIf(IsDebugOutputEnabled, $"Hide Mouse Cursor.");
                 }
@@ -227,21 +256,10 @@ namespace TsubameViewer.Views.Behaviors
         }
 
 
-        void RecordCursorPosition()
-        {
-            _LastCursorPosition = GetPointerPosition();
-        }
-
-        void RestoreCursorPosition()
-        {
-            var windowBound = Window.Current.CoreWindow.Bounds;
-            Window.Current.CoreWindow.PointerPosition = new Point(windowBound.Left + _LastCursorPosition.X, windowBound.Top + _LastCursorPosition.Y);
-        }
-
         void AutoHideTimer_Tick(object sender, object e)
         {
             if (IsUnlaoded) { return; }
-            if (GetIsWindowActive() is false) { return; }
+            if (!_isWindowActive) { return; }
 
             if (IsAutoHideEnabled && _IsCursorInsideAssociatedObject)
             {
@@ -251,21 +269,7 @@ namespace TsubameViewer.Views.Behaviors
             Debug.WriteLineIf(IsDebugOutputEnabled, "AutoHideTimer Stop!");
         }
 
-        void CursorSetter_MouseMoved(MouseDevice sender, MouseEventArgs args)
-        {
-            if (IsUnlaoded) { return; }
-
-            RecordCursorPosition();
-
-            // マウスホイールを動かした時等には移動していなくても呼ばれるがその場合は無視する
-            if (args.MouseDelta.X == 0 && args.MouseDelta.Y == 0) { return; }
-            
-            CursorVisibilityChanged(true);
-            ResetAutoHideTimer();
-        }
-
-
-        void AssociatedObject_PointerEntered(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e)
+        void AssociatedObject_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
             if (IsUnlaoded) { return; }
 
@@ -274,7 +278,7 @@ namespace TsubameViewer.Views.Behaviors
             Debug.WriteLineIf(IsDebugOutputEnabled, "PointerEntered");
         }
 
-        void AssociatedObject_PointerExited(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e)
+        void AssociatedObject_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
             if (IsUnlaoded) { return; }
 
@@ -286,47 +290,5 @@ namespace TsubameViewer.Views.Behaviors
             Debug.WriteLineIf(IsDebugOutputEnabled, "PointerExited");
         }
 
-        #region this code copy from VLC WinRT
-
-        // source: https://code.videolan.org/videolan/vlc-winrt/blob/afb08b71d5989ebe03d9109c19c9aba541b37c6f/app/VLC_WinRT.Shared/Services/RunTime/MouseService.cs
-
-        // lisence : https://code.videolan.org/videolan/vlc-winrt/blob/master/LICENSE
-        /*
-             Most of the media code engine is licensed under LGPL, like libVLC.
-            The application is dual-licensed under GPLv2/MPL and the license might change later,
-            if need be.
-             */
-
-        public static Point GetPointerPosition()
-        {
-            Window currentWindow = Window.Current;
-            Point point;
-
-            try
-            {
-                point = currentWindow.CoreWindow.PointerPosition;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                return new Point(double.NegativeInfinity, double.NegativeInfinity);
-            }
-
-            Rect bounds = currentWindow.Bounds;
-            return new Point(point.X - bounds.X, point.Y - bounds.Y);
-        }
-
-        public static bool IsCursorInWindow()
-        {
-            var pos = GetPointerPosition();
-            if (pos == null) return false;
-
-
-            return pos.Y > CoreApplication.GetCurrentView().TitleBar.Height &&
-                   pos.Y < Window.Current.Bounds.Height &&
-                   pos.X > 0 &&
-                   pos.X < Window.Current.Bounds.Width;
-        }
-
-        #endregion
     }
 }

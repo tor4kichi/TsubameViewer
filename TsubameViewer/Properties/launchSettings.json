@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "TsubameViewer": {
+      "commandName": "MsixPackage",
+      "nativeDebugging": true
+    }
+  }
+}

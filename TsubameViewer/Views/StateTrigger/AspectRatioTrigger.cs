@@ -3,12 +3,11 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
-using Windows.UI.Xaml;
-using WindowsStateTriggers;
+using Microsoft.UI.Xaml;
 
 namespace TsubameViewer.Views.StateTrigger
 {
-    public class AspectRatioTrigger : StateTriggerBase, ITriggerValue
+    public class AspectRatioTrigger : StateTriggerBase
     {
         public FrameworkElement Target
         {

@@ -14,12 +14,14 @@ using R3;
 using R3.Extensions;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Runtime.InteropServices;
 using TsubameViewer.Contracts.Notification;
 using TsubameViewer.Core;
 using TsubameViewer.Core.Models;
@@ -32,8 +34,7 @@ using TsubameViewer.Views.Behaviors;
 using TsubameViewer.Views.Converters;
 using TsubameViewer.Views.Helpers;
 using VideoEffects;
-using Windows.ApplicationModel.Core;
-using Windows.Devices.Input;
+using PointerDeviceType = Microsoft.UI.Input.PointerDeviceType;
 using Windows.Foundation;
 using Windows.Foundation.Collections;
 using Windows.Graphics.DirectX;
@@ -46,19 +47,18 @@ using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.Storage.Streams;
 using Windows.System;
-using Windows.System.Display;
 using Windows.UI;
 using Windows.UI.Core;
 using Windows.UI.ViewManagement;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Media.Animation;
-using Windows.UI.Xaml.Media.Imaging;
-using Windows.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Navigation;
 using ZLinq;
 using static TsubameViewer.Core.Models.FolderItemListing.ThumbnailImageManager;
 
@@ -267,7 +267,7 @@ public class FFmpegFrameGrabberFrameExtracter : IFrameExtracter, IDisposable
 
         // Note: ここでキャンセル対応しないと表示反映されずグレーアウトするケースが頻発する
         ct.ThrowIfCancellationRequested();
-        using (var ds = _source.CreateDrawingSession(Colors.Transparent, _source.Size.ToRect()))
+        using (var ds = _source.CreateDrawingSession(Windows.UI.Color.FromArgb(0, 0, 0, 0), _source.Size.ToRect()))
         {
             ds.Transform = Matrix3x2.CreateScale((float)(_source.Size.Width / _canvasBitmap.Size.Width));
             ds.DrawImage(_canvasBitmap);
@@ -410,7 +410,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
             {
                 _nextIsDisplayControlUI = !IsDisplayControlUI;
             }
-            else if (pt.PointerDevice.PointerDeviceType == PointerDeviceType.Touch)
+            else if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch)
             {
                 _nextIsDisplayControlUI = !IsDisplayControlUI;
             }
@@ -520,23 +520,23 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 && !isRotate
                 && !isStretchAsFill)
             {
-                RefreshPlayerContainerSize(_mediaPlayer, PlayerContainer, PageRoot);
-                var connectedAnimationService = ConnectedAnimationService.GetForCurrentView();
-                var anim = connectedAnimationService.PrepareToAnimate(PageTransitionHelper.BackToImageListConnectedAnimationName, imageContainer);
-                try
-                {
-                    var res = await _messenger.Send(new RequestConnectedAnimationMessage(nameof(FolderListupPage), itemPath));
-                    if (res is { } target)
-                    {
-                        anim.Configuration = _animConfig;
-                        anim.TryStart(target);
-                    }
-                    else { anim.Cancel(); }
-                }
-                catch
-                {
-                    anim.Cancel();
-                }
+                //RefreshPlayerContainerSize(_mediaPlayer, PlayerContainer, PageRoot);
+                //var connectedAnimationService = ConnectedAnimationService.GetForCurrentView();
+                //var anim = connectedAnimationService.PrepareToAnimate(PageTransitionHelper.BackToImageListConnectedAnimationName, imageContainer);
+                //try
+                //{
+                //    var res = await _messenger.Send(new RequestConnectedAnimationMessage(nameof(FolderListupPage), itemPath));
+                //    if (res is { } target)
+                //    {
+                //        anim.Configuration = _animConfig;
+                //        anim.TryStart(target);
+                //    }
+                //    else { anim.Cancel(); }
+                //}
+                //catch
+                //{
+                //    anim.Cancel();
+                //}
             }
             base.OnNavigatingFrom(e);
         }
@@ -572,13 +572,10 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
     internal class DisplayRequestFacade : IDisposable
     {
-        readonly DisplayRequest _req;
+        const uint Continuous = 0x80000000;
+        const uint DisplayRequired = 0x00000002;
 
         bool _isActive = false;
-        public DisplayRequestFacade()
-        {
-            _req = new DisplayRequest();            
-        }
 
         public bool IsActive
         {
@@ -589,12 +586,13 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 {
                     if (value)
                     {
-                        _req.RequestActive();
+                        RequestExecutionState(Continuous | DisplayRequired);
                     }
                     else
                     {
-                        _req.RequestRelease();
+                        RequestExecutionState(Continuous);
                     }
+                    _isActive = value;
                 }
             }
         }
@@ -607,14 +605,26 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
             if (_isActive)
             {
-                _req.RequestRelease();
+                RequestExecutionState(Continuous);
+                _isActive = false;
             }
         }
+
+        static void RequestExecutionState(uint state)
+        {
+            if (SetThreadExecutionState(state) == 0)
+            {
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern uint SetThreadExecutionState(uint esFlags);
     }
 
     bool IsPointerInsideWindow()
     {
-        return Window.Current.CoreWindow.Bounds.Contains(Window.Current.CoreWindow.PointerPosition);
+        return PointerCursorHelper.IsPointerOverWindow(_windowContext.AppWindow);
     }
 
     IDisposable? _playbackResources;
@@ -1024,9 +1034,11 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
             .AddTo(ref db);
 
         Observable.Merge(
-            MouseDevice.GetForCurrentView().ObserveMouseMoved().AsUnitObservable(),
+            App.MainWindow.ObservePointerMoved()
+                .Where(args => args.Pointer.PointerDeviceType == PointerDeviceType.Mouse)
+                .AsUnitObservable(),
             insideWindowRp.AsUnitObservable(),
-            Window.Current.ObserveActivated().AsUnitObservable()
+            _windowContext.Window.ObserveActivated().AsUnitObservable()
             )
             .DebounceFrame(1)
             .Subscribe((this, insideWindowRp, insideControlUIRp, _mouseCursorAutoHideTimer), static (x, s) =>
@@ -1695,27 +1707,21 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
     #region Display Style
 
     // マウスカーソルを非表示にする
+    bool _isMouseCursorHidden;
     void HideMouseCursor()
     {
-        if (!IsPointerInsideWindow()) { return; }
+        if (_isMouseCursorHidden || !IsPointerInsideWindow()) { return; }
         
-        if (Window.Current.CoreWindow.PointerCursor != null)
-        {
-            _lastCursor = Window.Current.CoreWindow.PointerCursor;
-            // 現在のウィンドウのカーソルに null を設定
-            Window.Current.CoreWindow.PointerCursor = null;
-        }
+        PointerCursorHelper.Hide();
+        _isMouseCursorHidden = true;
     }
 
     // マウスカーソルを再表示する（通常の矢印カーソル）
-    CoreCursor? _lastCursor;
     void ShowMouseCursor()
     {
-        if (Window.Current.CoreWindow.PointerCursor == null)
-        {
-            // Arrow（矢印）タイプを指定して再設定
-            Window.Current.CoreWindow.PointerCursor = _lastCursor;
-        }
+        if (!_isMouseCursorHidden) { return; }
+        PointerCursorHelper.ShowArrow();
+        _isMouseCursorHidden = false;
     }
 
     [ObservableProperty]
@@ -1745,6 +1751,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
         Observable.NextFrame()
             .Subscribe((this, sender), (_, s) =>
             {
+                if (!s.Item1.IsLoaded) { return; }
                 s.Item1.PlayerState = s.sender.PlaybackState;
                 s.Item1.UpdateChapterControls(s.sender.Position);
             });
@@ -1942,7 +1949,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
             .Distinct();
         foreach (var time in boundaries)
         {
-            var separator = new Windows.UI.Xaml.Shapes.Rectangle
+            var separator = new Microsoft.UI.Xaml.Shapes.Rectangle
             {
                 Style = (Style)ImageSelectorContainer.Resources["ChapterSeparatorStyle"],                
             };
@@ -1989,6 +1996,8 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
         Observable.NextFrame()
             .Subscribe((this, sender), (_, s) =>
             {
+                if (!s.Item1.IsLoaded) { return; }
+
                 if (s.sender.NaturalDuration != default
                     && s.sender.NaturalDuration.TotalDays < 1)
                 {
@@ -2072,7 +2081,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
     bool _prevPlaying;
     bool _videoPositionsliderPointerPressed;
-    PointerDeviceType _lastPointerDeviceType;
+    Microsoft.UI.Input.PointerDeviceType _lastPointerDeviceType;
 
     private void RefreshMovieSeekbarTooltipContainerPosition(Vector2 pos)
     {
@@ -3169,6 +3178,8 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
             Observable.NextFrame()
                 .Subscribe((this, sender), (_, s) =>
                 {
+                    if (!s.Item1.IsLoaded) { return; }
+
                     s.Item1._audioPlayer.PlaybackSession.PlaybackRate = s.Item1._mediaPlayer.PlaybackSession.PlaybackRate;
                     s.sender.Position = s.Item1._mediaPlayer.PlaybackSession.Position;
                     s.Item1._audioPlayer.Volume = s.Item1._mediaPlayer.Volume;

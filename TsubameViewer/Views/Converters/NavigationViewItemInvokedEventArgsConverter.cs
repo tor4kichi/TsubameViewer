@@ -2,8 +2,8 @@
 using System.Collections.Generic;
 using System.Text;
 using Windows.UI.Composition.Interactions;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 
 namespace TsubameViewer.Views.Converters
 {

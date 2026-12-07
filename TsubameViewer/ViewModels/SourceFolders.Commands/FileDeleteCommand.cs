@@ -17,8 +17,8 @@ using TsubameViewer.Core.Models.SourceFolders;
 using Windows.Storage;
 using Windows.System;
 using Windows.UI.Core;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Media;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 #nullable enable
 namespace TsubameViewer.ViewModels.SourceFolders.Commands;
 
@@ -50,8 +50,7 @@ public sealed class FileDeleteCommand : ImageSourceCommandBase
     {
         if (imageSource.StorageItem is IStorageItem item)
         {
-            var shiftPressing = Window.Current.CoreWindow.GetKeyState(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down)
-                || Window.Current.CoreWindow.GetKeyState(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+            var shiftPressing = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
             var (isDelete, isDeletePermanent) = await _fileControlDialogService.ConfirmFileDeletionAsync(item, shiftPressing);
             if (isDelete)
             {
@@ -90,8 +89,7 @@ public sealed class FileDeleteCommand : ImageSourceCommandBase
         {
             var fixedImages = imageSources.ToArray();
             var item = imageSources.First(x => x.StorageItem != null).StorageItem;
-            var shiftPressing = Window.Current.CoreWindow.GetKeyState(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down)
-                || Window.Current.CoreWindow.GetKeyState(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+            var shiftPressing = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
             var (isDelete, isDeletePermanent) = await _fileControlDialogService.ConfirmFileDeletionAsync(item, shiftPressing);
             if (isDelete)
             {

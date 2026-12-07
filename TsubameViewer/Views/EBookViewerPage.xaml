@@ -12,7 +12,7 @@
       xmlns:uiNavigation="using:TsubameViewer.Views.UINavigation"
       xmlns:eBookControls="using:TsubameViewer.Views.EBookControls"
       xmlns:uwpControls="using:CommunityToolkit.WinUI.Controls"
-      xmlns:wst="using:WindowsStateTriggers"
+       xmlns:wst="using:CommunityToolkit.WinUI"
       xmlns:myStateTriggers="using:TsubameViewer.Views.StateTrigger"
       xmlns:animation="using:CommunityToolkit.WinUI.Animations"
       xmlns:i18nExt="using:I18NPortable.Xaml.Extensions"
@@ -20,7 +20,7 @@
       xmlns:epub="using:VersOne.Epub"
       xmlns:models="using:TsubameViewer.Core.Models.EBook"
       xmlns:ctwu="using:CommunityToolkit.WinUI"
-      xmlns:fluentIcon="using:FluentIcons.Uwp"
+       xmlns:fluentIcon="using:FluentIcons.WinUI"
       mc:Ignorable="d"
       NavigationCacheMode="Enabled"
       xmlns:Windows10version1903="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractPresent(Windows.Foundation.UniversalApiContract, 8)">
@@ -45,7 +45,7 @@
           <ToggleButton IsChecked="{x:Bind IsFavoriteCurrentFolderOrArchive, Mode=TwoWay}"
                         ToolTipService.ToolTip="{i18nExt:Localize Key=Favorite_AddItem}"
                         ToolTipService.Placement="Bottom"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand">
+                        >
             <SymbolIcon Symbol="Favorite"
                         Style="{StaticResource TitlebarSymbolIcon}" />
           </ToggleButton>
@@ -53,7 +53,7 @@
                   ToolTipService.ToolTip="{i18nExt:Localize Key=MovieViewer_SC_ToggleFullScreen}"
                   ToolTipService.Placement="Bottom"
                   Command="{Binding ToggleFullScreenCommand}"
-                  ctwu:FrameworkElementExtensions.Cursor="Hand">
+                  >
             <SymbolIcon Symbol="FullScreen"
                         Style="{StaticResource TitlebarSymbolIcon}" />
           </Button>
@@ -61,7 +61,7 @@
                   Style="{StaticResource TitlebarButton}"
                   ToolTipService.ToolTip="{i18nExt:Localize Key=DisplaySettings}"
                   ToolTipService.Placement="Bottom"
-                  ctwu:FrameworkElementExtensions.Cursor="Hand">
+                  >
             <SymbolIcon Symbol="Setting"
                         Style="{StaticResource TitlebarSymbolIcon}" />
           </Button>
@@ -496,7 +496,7 @@
               HorizontalAlignment="Stretch"
               VerticalAlignment="Stretch"
               KeyboardAcceleratorPlacementMode="Hidden"
-              ctwu:FrameworkElementExtensions.Cursor="UpArrow"
+              
               >
         <Button.KeyboardAccelerators>
           <KeyboardAccelerator Key="Left" />
@@ -524,7 +524,7 @@
               HorizontalAlignment="Stretch"
               KeyboardAcceleratorPlacementMode="Hidden"
               VerticalAlignment="Bottom"
-              ctwu:FrameworkElementExtensions.Cursor="Hand"
+              
               />
 
       <Button x:Name="RightPageMoveButton"
@@ -539,7 +539,7 @@
               HorizontalAlignment="Stretch"
               VerticalAlignment="Stretch"
               KeyboardAcceleratorPlacementMode="Hidden"
-              ctwu:FrameworkElementExtensions.Cursor="UpArrow"
+              
               >
         <Button.KeyboardAccelerators>
           <KeyboardAccelerator Key="Right" />
@@ -743,7 +743,7 @@
               Height="48"
               Width="48"
               Margin="16"
-              ctwu:FrameworkElementExtensions.Cursor="Hand">
+              >
         <SymbolIcon Symbol="Clear" />
       </Button>
     </Grid>
@@ -770,11 +770,11 @@
             <StateTrigger IsActive="{StaticResource DebugTVMode}" />
             <myStateTriggers:PointerCollisionTrigger Target="{x:Bind RootGrid}"
                                                      CollisionRect="0 0 5000 64" />
-            <wst:EqualsStateTrigger Value="{x:Bind TocContainer.Visibility, Mode=OneWay}">
-              <wst:EqualsStateTrigger.EqualTo>
+            <wst:IsEqualStateTrigger Value="{x:Bind TocContainer.Visibility, Mode=OneWay}">
+              <wst:IsEqualStateTrigger.To>
                 <Visibility>Visible</Visibility>
-              </wst:EqualsStateTrigger.EqualTo>
-            </wst:EqualsStateTrigger>
+              </wst:IsEqualStateTrigger.To>
+            </wst:IsEqualStateTrigger>
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="PointerCursolAutoHideBehavior.IsAutoHideEnabled"
@@ -783,10 +783,10 @@
         </VisualState>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:CompositeStateTrigger Operator="And">
+            
               <wst:UserInteractionModeTrigger InteractionMode="Mouse" />
-              <wst:DeviceFamilyStateTrigger DeviceFamily="Desktop" />
-            </wst:CompositeStateTrigger>
+              
+            
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="PointerCursolAutoHideBehavior.IsAutoHideEnabled"
@@ -800,11 +800,11 @@
 
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:EqualsStateTrigger Value="{x:Bind TocContainer.Visibility, Mode=OneWay}">
-              <wst:EqualsStateTrigger.EqualTo>
+            <wst:IsEqualStateTrigger Value="{x:Bind TocContainer.Visibility, Mode=OneWay}">
+              <wst:IsEqualStateTrigger.To>
                 <Visibility>Visible</Visibility>
-              </wst:EqualsStateTrigger.EqualTo>
-            </wst:EqualsStateTrigger>
+              </wst:IsEqualStateTrigger.To>
+            </wst:IsEqualStateTrigger>
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="DefaultMouseWheelTrigger.IsEnabled" Value="False" />
@@ -840,11 +840,11 @@
       <VisualStateGroup>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:EqualsStateTrigger Value="{x:Bind TocContainer.Visibility, Mode=OneWay}">
-              <wst:EqualsStateTrigger.EqualTo>
+            <wst:IsEqualStateTrigger Value="{x:Bind TocContainer.Visibility, Mode=OneWay}">
+              <wst:IsEqualStateTrigger.To>
                 <Visibility>Visible</Visibility>
-              </wst:EqualsStateTrigger.EqualTo>
-            </wst:EqualsStateTrigger>
+              </wst:IsEqualStateTrigger.To>
+            </wst:IsEqualStateTrigger>
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="GamePadLeftTriggerBehavior.IsEnabled" Value="False" />
@@ -877,7 +877,7 @@
 
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:DeviceFamilyStateTrigger DeviceFamily="Desktop" />
+            
           </VisualState.StateTriggers>
           <VisualState.Setters>
           </VisualState.Setters>
@@ -889,9 +889,9 @@
         <VisualState>
           <VisualState.StateTriggers>
             <wst:CompareStateTrigger Value="{Binding EBookReaderSettings.OverrideWritingMode}">
-              <wst:CompareStateTrigger.CompareTo>
+              <wst:CompareStateTrigger.To>
                 <models:WritingMode>Vertical_LeftToRight</models:WritingMode>
-              </wst:CompareStateTrigger.CompareTo>
+              </wst:CompareStateTrigger.To>
             </wst:CompareStateTrigger>
           </VisualState.StateTriggers>
           <VisualState.Setters>

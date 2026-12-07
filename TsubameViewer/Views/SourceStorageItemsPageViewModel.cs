@@ -34,8 +34,8 @@ using TsubameViewer.Views;
 using Windows.Storage;
 using Windows.System;
 using Windows.UI.ViewManagement;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
 using static TsubameViewer.Core.Models.SourceFolders.SourceStorageItemsRepository;
 
 

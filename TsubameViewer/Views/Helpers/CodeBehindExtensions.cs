@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-using Windows.UI.Xaml;
+using Microsoft.UI.Xaml;
 
 namespace TsubameViewer.Views.Helpers
 {
@@ -9,5 +9,6 @@ namespace TsubameViewer.Views.Helpers
     {
         public static Visibility TrueToVisible(this bool b) => b ? Visibility.Visible : Visibility.Collapsed;
         public static Visibility FalseToVisible(this bool b) => TrueToVisible(!b);
+        public static Window GetWindow(this FrameworkElement element) => App.GetWindowForElement(element);
     }
 }

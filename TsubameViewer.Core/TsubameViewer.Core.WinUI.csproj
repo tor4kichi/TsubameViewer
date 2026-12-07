@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace>TsubameViewer.Core</RootNamespace>
+    <AssemblyName>TsubameViewer.Core</AssemblyName>
+    <DefaultLanguage>ja-JP</DefaultLanguage>
+    <LangVersion>preview</LangVersion>
+    <DefineConstants>$(DefineConstants);WINDOWS_APP_SDK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageReference Include="CommunityToolkit.Diagnostics" Version="8.4.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="FFmpegInteropX" Version="2.1.0.81200" />
+    <PackageReference Include="LiteDB" Version="5.0.21" />
+    <PackageReference Include="PdfPig" Version="0.1.15" />
+    <PackageReference Include="PDFtoImage" Version="4.1.1" />
+    <PackageReference Include="Quickenshtein" Version="1.5.1" />
+    <PackageReference Include="ReactiveProperty.R3" Version="9.9.0" />
+    <PackageReference Include="SharpCompress" Version="0.50.4" />
+    <PackageReference Include="System.Linq.Async" Version="7.0.1" />
+    <PackageReference Include="VersOne.Epub" Version="3.3.6" />
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
+    <PackageReference Include="ZLinq" Version="1.5.6" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Maintenance\SecondaryTileMaintenance.cs" />
+  </ItemGroup>
+</Project>

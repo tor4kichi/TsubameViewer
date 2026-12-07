@@ -8,7 +8,7 @@
       xmlns:uwpControls="using:CommunityToolkit.WinUI.Controls"
       xmlns:i="using:Microsoft.Xaml.Interactivity"
       xmlns:myBehaior="using:TsubameViewer.Views.Behaviors"
-      xmlns:wst="using:WindowsStateTriggers"
+       xmlns:wst="using:CommunityToolkit.WinUI"
       xmlns:folderModels="using:TsubameViewer.Core.Models.FolderItemListing"
       xmlns:winUI="using:Microsoft.UI.Xaml.Controls"
       xmlns:tkWinUI="using:CommunityToolkit.WinUI"
@@ -16,7 +16,7 @@
       xmlns:vm="using:TsubameViewer.ViewModels"
       xmlns:i18nExt="using:I18NPortable.Xaml.Extensions"
       xmlns:models="using:TsubameViewer.Core.Models"
-      xmlns:fluentIcon="using:FluentIcons.Uwp"
+       xmlns:fluentIcon="using:FluentIcons.WinUI"
       xmlns:winUIControls="using:CommunityToolkit.WinUI.Controls"
       xmlns:storage="using:Windows.Storage"
       xmlns:uwpControls1="using:CommunityToolkit.WinUI.Controls"
@@ -250,7 +250,7 @@
                     CommandParameter="{x:Bind MoveToFolderTargetSelector.SelectedItem, Mode=OneWay}"
                     HorizontalAlignment="Stretch"
                     Style="{ThemeResource AccentButtonStyle}"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand">
+                    >
               <TextBlock Text="{i18nExt:Localize Key=MoveToFolder_ItemsMoveToSelectedFolder}" />
             </Button>
           </StackPanel>
@@ -292,7 +292,7 @@
                         x:Name="ToggleDisplaySiblingFoldersButton"
                         Command="{x:Bind ToggleSiblingFolderPaneDisplayCommand}"
                         Visibility="{x:Bind _vm.IsFolderItemIsRawFolderAsVisible(_vm.CurrentFolderItem), Mode=OneWay}"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand" />
+                         />
                 <TextBlock Text="{x:Bind _vm.SelectedCountDisplayText, Mode=OneWay}"
                            VerticalAlignment="Center" />
               </StackPanel>
@@ -306,7 +306,7 @@
                             Visibility="{x:Bind _vm.IsFolderItemIsRawFolderAsVisible(_vm.CurrentFolderItem), Mode=OneWay}"
                             BorderThickness="1"
                             BorderBrush="{ThemeResource SystemBaseLowColor}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand">
+                            >
                 <AppBarButton.Icon>
                   <SymbolIcon Symbol="Folder" />
                 </AppBarButton.Icon>
@@ -319,7 +319,7 @@
                             BorderBrush="{ThemeResource SystemBaseLowColor}"
                             Command="{x:Bind _vm.FavoriteToggleCommand}"
                             CommandParameter="{x:Bind _vm.Selection.SelectedItems, Mode=OneWay}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand">
+                            >
                 <AppBarButton.Icon>
                   <SymbolIcon Symbol="Favorite" />
                 </AppBarButton.Icon>
@@ -334,7 +334,7 @@
                             AccessKey="D"
                             BorderThickness="1"
                             BorderBrush="{ThemeResource SystemBaseLowColor}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand">
+                            >
                 <AppBarButton.Icon>
                   <SymbolIcon Symbol="Delete" />
                 </AppBarButton.Icon>
@@ -351,7 +351,7 @@
                         Background="Transparent"
                         VerticalAlignment="Stretch"
                         Margin="0 6"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand">
+                        >
                   <Button.KeyboardAccelerators>
                     <KeyboardAccelerator Key="Escape" />
                   </Button.KeyboardAccelerators>
@@ -384,7 +384,7 @@
                               ToolTipService.ToolTip="{i18nExt:Localize Key=FileSortTitle}"
                               AccessKey="S"
                               CornerRadius="4"
-                              ctwu:FrameworkElementExtensions.Cursor="Hand">
+                              >
                 <!-- x:Bindを使うと初めて表示する時にローカライズ前の文字列が見えることがある -->
                 <TextBlock Text="{Binding SelectedFileSortType, Mode=OneWay, Converter={StaticResource LocalizeConverter}}" />
                 <DropDownButton.Flyout>
@@ -425,7 +425,7 @@
                 </DropDownButton.KeyboardAccelerators>
               </DropDownButton>
               <Button Margin="0 0 0 0"
-                      ctwu:FrameworkElementExtensions.Cursor="Hand">
+                      >
                 <Button.Content>
                   <SymbolIcon Symbol="More" />
                 </Button.Content>
@@ -520,7 +520,7 @@
                       Visibility="{x:Bind _vm.RequireRefresh, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}"
                       Style="{ThemeResource AccentButtonStyle}"
                       Margin="8 0 16 0"
-                      ctwu:FrameworkElementExtensions.Cursor="Hand">
+                      >
                 <StackPanel Orientation="Horizontal"
                             Spacing="4">
                   <SymbolIcon Symbol="Refresh"
@@ -537,7 +537,7 @@
                                          SelectionChanged="ContentViewTypeSelector_SelectionChanged"
                                          x:Name="ContentViewTypeSelector"
                                          AccessKey="L"
-                                         ctwu:FrameworkElementExtensions.Cursor="Hand">
+                                         >
                   <winUIControls:SegmentedItem Content="{i18nExt:Localize Key=ChangeViewToFolderListupPage}"
                                                IsSelected="True"
                                                x:Name="ContentViewType_FolderListup" />
@@ -762,7 +762,7 @@
           <VisualState.StateTriggers>
             <StateTrigger IsActive="{Binding CurrentFolderItem.StorageItemTypesIsFolderOrArchive}" />
             <!--
-            <wst:EqualsStateTrigger Value="{Binding CurrentFolderItem.Type}" EqualTo="{x:Bind models:StorageItemTypes.Folder}" />
+            <wst:IsEqualStateTrigger Value="{Binding CurrentFolderItem.Type}" To="{x:Bind models:StorageItemTypes.Folder}" />
               -->
           </VisualState.StateTriggers>
           <VisualState.Setters>
@@ -791,7 +791,7 @@
       <VisualStateGroup>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:EqualsStateTrigger Value="{x:Bind _vm.FolderItems.Count, Mode=OneWay}" EqualTo="0" />
+            <wst:IsEqualStateTrigger Value="{x:Bind _vm.FolderItems.Count, Mode=OneWay}" To="0" />
           </VisualState.StateTriggers>
           <VisualState.Setters>
             

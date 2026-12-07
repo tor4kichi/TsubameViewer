@@ -41,10 +41,10 @@ using Windows.Storage;
 using Windows.Storage.Search;
 using Windows.System;
 using Windows.UI.ViewManagement;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Media.Imaging;
-using Windows.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Navigation;
 using StorageItemTypes = TsubameViewer.Core.Models.StorageItemTypes;
 
 namespace TsubameViewer.ViewModels;
@@ -739,7 +739,7 @@ public sealed partial class ImageViewerPageViewModel : NavigationAwareViewModelB
                 })
                 .AddTo(ref db);
 
-            Window.Current.WindowActivationStateChanged()    
+            _windowContext.Window.WindowActivationStateChanged()
                 .ThrottleLast(TimeSpan.FromSeconds(1))
                 .ObserveOnCurrentSynchronizationContext()
                 .SubscribeAwait(async (visible, ct) =>

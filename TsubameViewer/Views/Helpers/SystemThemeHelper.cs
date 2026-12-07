@@ -32,8 +32,8 @@ namespace TsubameViewer.Views.Helpers
         {
             return App.Current.RequestedTheme switch
             {
-                Windows.UI.Xaml.ApplicationTheme.Dark => ApplicationTheme.Dark,
-                Windows.UI.Xaml.ApplicationTheme.Light => ApplicationTheme.Light,
+                Microsoft.UI.Xaml.ApplicationTheme.Dark => ApplicationTheme.Dark,
+                Microsoft.UI.Xaml.ApplicationTheme.Light => ApplicationTheme.Light,
                 _ => throw new NotSupportedException()
             };
         }

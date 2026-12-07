@@ -17,7 +17,7 @@ using TsubameViewer.ViewModels.Albam.Commands;
 using TsubameViewer.ViewModels.SourceFolders.Commands;
 using TsubameViewer.Views;
 using Windows.Storage;
-using Windows.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Animation;
 using StorageItemTypes = TsubameViewer.Core.Models.StorageItemTypes;
 #nullable enable
 namespace TsubameViewer.ViewModels.PageNavigation.Commands;

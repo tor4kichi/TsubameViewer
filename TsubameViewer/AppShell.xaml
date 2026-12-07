@@ -8,7 +8,7 @@
              xmlns:ts="using:TsubameViewer.Views.TemplateSelector"
              xmlns:uwpControls="using:CommunityToolkit.WinUI.Controls"
              xmlns:uwpExtensions="using:CommunityToolkit.WinUI"
-             xmlns:wst="using:WindowsStateTriggers"
+             xmlns:wst="using:CommunityToolkit.WinUI"
              xmlns:myConv="using:TsubameViewer.Views.Converters"
              xmlns:mySS="using:TsubameViewer.Views.StyleSelector"
              xmlns:viewModel="using:TsubameViewer.ViewModels"
@@ -16,7 +16,7 @@
              xmlns:i18Ext="using:I18NPortable.Xaml.Extensions"
              xmlns:animations="using:CommunityToolkit.WinUI.Animations"
              xmlns:uiNavigation="using:TsubameViewer.Views.UINavigation"
-             xmlns:fi="using:FluentIcons.Uwp"
+             xmlns:fi="using:FluentIcons.WinUI"
              xmlns:myStateTriggers="using:TsubameViewer.Views.StateTrigger"
              xmlns:ctwu="using:CommunityToolkit.WinUI"
              mc:Ignorable="d"
@@ -78,7 +78,7 @@
                                      AllowDrop="True"
                                      DragEnter="NavigationViewItem_DragEnter"
                                      Drop="NavigationViewItem_Drop"
-                                     ctwu:FrameworkElementExtensions.Cursor="Hand">
+                                     >
               <muxc:NavigationViewItem.KeyboardAccelerators>
                 <KeyboardAccelerator Key="{x:Bind KeyboardAceseralator}"
                                      Modifiers="Control" />
@@ -97,7 +97,7 @@
                                      Icon="{Binding Icon}"
                                      IsSelected="False"
                                      FlowDirection="RightToLeft"
-                                     ctwu:FrameworkElementExtensions.Cursor="Hand">
+                                     >
               <muxc:NavigationViewItem.KeyboardAccelerators>
                 <KeyboardAccelerator Key="{x:Bind KeyboardAceseralator}"
                                      Modifiers="Control" />
@@ -116,7 +116,7 @@
                                      IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
                                      Icon="{Binding Icon}"
                                      FlowDirection="RightToLeft"
-                                     ctwu:FrameworkElementExtensions.Cursor="Hand">
+                                     >
             </muxc:NavigationViewItem>
           </DataTemplate>
         </local:MenuItemDateTemplateSelector.SubItem>
@@ -278,7 +278,7 @@
               Margin="8 4"
               HorizontalAlignment="Right"
               VerticalAlignment="Center"
-              ctwu:FrameworkElementExtensions.Cursor="Hand">
+              >
         <SymbolIcon Symbol="Back"
                     Style="{StaticResource TitlebarSymbolIcon}">
           
@@ -312,7 +312,7 @@
                   VerticalAlignment="Center">
         <muxc:DropDownButton Height="40" Background="Transparent"
                              BorderThickness="1 0 1 0"
-                             ctwu:FrameworkElementExtensions.Cursor="Hand">
+                             >
           <Image Source="/Assets/Square44x44Logo.png"
                  Width="24"
                  VerticalAlignment="Center"
@@ -353,7 +353,7 @@
         <Button Command="{x:Bind ShowPackageUpdateUICommand}"
                 Visibility="{x:Bind NowAvairableUpdate, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}"
                 ToolTipService.ToolTip="App Update"
-                ctwu:FrameworkElementExtensions.Cursor="Hand">
+                >
           <SymbolIcon Symbol="Refresh" />
         </Button>
       </StackPanel>
@@ -398,7 +398,7 @@
                 Style="{ThemeResource AccentButtonStyle}"
                 AccessKey="C"
                 x:Name="BusyWallCancelButton"
-                ctwu:FrameworkElementExtensions.Cursor="Hand"
+                
                 />
 
 
@@ -508,11 +508,11 @@
       <VisualStateGroup>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:EqualsStateTrigger Value="{Binding ElementName=MyNavigationView, Path=PaneDisplayMode}">
-              <wst:EqualsStateTrigger.EqualTo>
+            <wst:IsEqualStateTrigger Value="{Binding ElementName=MyNavigationView, Path=PaneDisplayMode}">
+              <wst:IsEqualStateTrigger.To>
                 <muxc:NavigationViewPaneDisplayMode>Left</muxc:NavigationViewPaneDisplayMode>
-              </wst:EqualsStateTrigger.EqualTo>
-            </wst:EqualsStateTrigger>
+              </wst:IsEqualStateTrigger.To>
+            </wst:IsEqualStateTrigger>
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="MyNavigationView.FooterMenuItemsSource"
@@ -660,16 +660,16 @@
         <VisualState>
           <VisualState.StateTriggers>
             <StateTrigger IsActive="{x:Bind _vm.ApplicationSettings.IsAppMenuShowWithLeft, Mode=OneWay, Converter={StaticResource BoolNegationConverter}}" />
-            <wst:EqualsStateTrigger Value="{Binding ElementName=ViewerFrame, Path=Visibility}">
-              <wst:EqualsStateTrigger.EqualTo>
+            <wst:IsEqualStateTrigger Value="{Binding ElementName=ViewerFrame, Path=Visibility}">
+              <wst:IsEqualStateTrigger.To>
                 <Visibility>Visible</Visibility>
-              </wst:EqualsStateTrigger.EqualTo>
-            </wst:EqualsStateTrigger>
-            <wst:EqualsStateTrigger Value="{Binding ElementName=ThirdaryFrame, Path=Visibility}">
-              <wst:EqualsStateTrigger.EqualTo>
+              </wst:IsEqualStateTrigger.To>
+            </wst:IsEqualStateTrigger>
+            <wst:IsEqualStateTrigger Value="{Binding ElementName=ThirdaryFrame, Path=Visibility}">
+              <wst:IsEqualStateTrigger.To>
                 <Visibility>Visible</Visibility>
-              </wst:EqualsStateTrigger.EqualTo>
-            </wst:EqualsStateTrigger>
+              </wst:IsEqualStateTrigger.To>
+            </wst:IsEqualStateTrigger>
           </VisualState.StateTriggers>
         </VisualState>
         <VisualState>
@@ -691,7 +691,7 @@
       <VisualStateGroup>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:EqualsStateTrigger Value="{x:Bind MyNavigationView.IsPaneVisible, Mode=OneWay}" EqualTo="False" />
+            <wst:IsEqualStateTrigger Value="{x:Bind MyNavigationView.IsPaneVisible, Mode=OneWay}" To="False" />
           </VisualState.StateTriggers>
         </VisualState>
         <VisualState>
@@ -770,10 +770,10 @@
 
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:CompositeStateTrigger Operator="And">
+            
               <wst:UserInteractionModeTrigger InteractionMode="Mouse" />
-              <wst:DeviceFamilyStateTrigger DeviceFamily="Desktop" />
-            </wst:CompositeStateTrigger>
+              
+            
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="TitlebarBG.(UIElement.RenderTransform).(TranslateTransform.Y)"
@@ -811,10 +811,10 @@
         </VisualState>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:CompositeStateTrigger Operator="And">
+            
               <wst:UserInteractionModeTrigger InteractionMode="Mouse" />
-              <wst:DeviceFamilyStateTrigger DeviceFamily="Desktop" />
-            </wst:CompositeStateTrigger>
+              
+            
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="MyNavigationView.Margin"

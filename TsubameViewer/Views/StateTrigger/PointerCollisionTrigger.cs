@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
 using Windows.Foundation;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Input;
-using WindowsStateTriggers;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
 
 namespace TsubameViewer.Views.StateTrigger
 {
-    public sealed class PointerCollisionTrigger : StateTriggerBase, ITriggerValue
+    public sealed class PointerCollisionTrigger : StateTriggerBase
     {
         public UIElement Target
         {
@@ -38,7 +37,7 @@ namespace TsubameViewer.Views.StateTrigger
             item.Unloaded -= Item_Unloaded;
         }
 
-        void Item_PointerMoved(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e)
+        void Item_PointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
             var collisionRect = CollisionRect;
             var oldIsActive = IsActive;

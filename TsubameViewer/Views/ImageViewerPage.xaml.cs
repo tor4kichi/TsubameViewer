@@ -42,6 +42,7 @@ using TsubameViewer.ViewModels.PageNavigation;
 using TsubameViewer.Views.Helpers;
 using Windows.ApplicationModel.Core;
 using Windows.Devices.Input;
+using PointerDeviceType = Microsoft.UI.Input.PointerDeviceType;
 using Windows.Foundation;
 using Windows.Graphics.DirectX;
 using Windows.Graphics.Display;
@@ -50,15 +51,15 @@ using Windows.System;
 using Windows.UI;
 using Windows.UI.Core;
 using Windows.UI.ViewManagement;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Hosting;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Media.Animation;
-using Windows.UI.Xaml.Media.Imaging;
-using Windows.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Navigation;
 using Windows.Media.Effects;
 using ZLinq;
 using static System.Net.Mime.MediaTypeNames;
@@ -132,7 +133,7 @@ public sealed partial class ImageViewerPage : Page, ITitlebarContentAware
                         : 1;
             foreach (var region in args.InvalidatedRegions)
             {
-                using (var ds = sender.CreateDrawingSession(Colors.Transparent, region))
+                using (var ds = sender.CreateDrawingSession(Windows.UI.Color.FromArgb(0, 0, 0, 0), region))
                 {
                     ds.Blend = CanvasBlend.Copy;
                     ds.Antialiasing = CanvasAntialiasing.Antialiased;
@@ -172,7 +173,7 @@ public sealed partial class ImageViewerPage : Page, ITitlebarContentAware
     [ObservableProperty]
     CanvasImageSource? _seekbarFrameImageSource;
 
-    PointerDeviceType _lastPointerDeviceType;
+    Microsoft.UI.Input.PointerDeviceType _lastPointerDeviceType;
     bool _nowPressedOnPageSlider;
     Vector2 _lastPointerPosition;
     int _lastPageChangeRequestImageIndex;    
@@ -722,7 +723,7 @@ public sealed partial class ImageViewerPage : Page, ITitlebarContentAware
                         : 1;
                     var scaledSize = new Size(Math.Floor(bitmap.Size.Width * scale), Math.Floor(bitmap.Size.Height * scale));
                     imageSource.Resize(scaledSize);
-                    using (var ds = imageSource.CreateDrawingSession(Colors.Transparent, scaledSize.ToRect()))
+                    using (var ds = imageSource.CreateDrawingSession(Windows.UI.Color.FromArgb(0, 0, 0, 0), scaledSize.ToRect()))
                     {
                         ds.Blend = CanvasBlend.Copy;
                         ds.Antialiasing = CanvasAntialiasing.Antialiased;

@@ -5,7 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using TsubameViewer.Contracts.Services;
 using Windows.UI.Popups;
-using Windows.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls;
 
 namespace TsubameViewer.Services;
 

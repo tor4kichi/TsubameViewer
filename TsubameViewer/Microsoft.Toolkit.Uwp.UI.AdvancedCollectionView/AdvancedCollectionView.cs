@@ -15,7 +15,7 @@ using System.Threading;
 using Microsoft.Toolkit.Uwp.Helpers;
 using Windows.Foundation;
 using Windows.Foundation.Collections;
-using Windows.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Data;
 
 namespace CommunityToolkit.WinUI
 {

@@ -22,7 +22,7 @@ using TsubameViewer.ViewModels.SourceFolders.Commands;
 using TsubameViewer.Views;
 using VersOne.Epub;
 using Windows.Storage;
-using Windows.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Animation;
 using StorageItemTypes = TsubameViewer.Core.Models.StorageItemTypes;
 #nullable enable
 namespace TsubameViewer.ViewModels.PageNavigation.Commands;

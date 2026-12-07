@@ -7,10 +7,10 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Windows.Foundation;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Markup;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Markup;
 
 namespace TsubameViewer.Views.Behaviors;
 
@@ -115,7 +115,7 @@ public abstract class ManipulationBehaviorBase : Behavior<UIElement>
             element.PointerPressed -= AssociatedObject_PointerPressed;
             element.PointerReleased -= AssociatedObject_PointerReleased;
             element.PointerCanceled -= AssociatedObject_PointerCanceled;
-            element.ManipulationMode = Windows.UI.Xaml.Input.ManipulationModes.System;
+            element.ManipulationMode = Microsoft.UI.Xaml.Input.ManipulationModes.System;
             element.ManipulationStarting -= AssociatedObject_ManipulationStarting;
             element.ManipulationStarted -= AssociatedObject_ManipulationStarted;
             element.ManipulationDelta -= AssociatedObject_ManipulationDelta;
@@ -155,13 +155,13 @@ public abstract class ManipulationBehaviorBase : Behavior<UIElement>
     }
 
 
-    protected virtual bool ManipulationStating(object sender, Windows.UI.Xaml.Input.ManipulationStartingRoutedEventArgs e) => false;
-    protected virtual bool ManipulationStarted(object sender, Windows.UI.Xaml.Input.ManipulationStartedRoutedEventArgs e) => false;
-    protected virtual bool ManipulationDelta(object sender, Windows.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs e) => false;
-    protected virtual bool ManipulationInertiaStarting(object sender, Windows.UI.Xaml.Input.ManipulationInertiaStartingRoutedEventArgs e) => false;
-    protected virtual bool ManipulationCompleted(object sender, Windows.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e) => false;
+    protected virtual bool ManipulationStating(object sender, Microsoft.UI.Xaml.Input.ManipulationStartingRoutedEventArgs e) => false;
+    protected virtual bool ManipulationStarted(object sender, Microsoft.UI.Xaml.Input.ManipulationStartedRoutedEventArgs e) => false;
+    protected virtual bool ManipulationDelta(object sender, Microsoft.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs e) => false;
+    protected virtual bool ManipulationInertiaStarting(object sender, Microsoft.UI.Xaml.Input.ManipulationInertiaStartingRoutedEventArgs e) => false;
+    protected virtual bool ManipulationCompleted(object sender, Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e) => false;
 
-    static void AssociatedObject_ManipulationStarting(object sender, Windows.UI.Xaml.Input.ManipulationStartingRoutedEventArgs e)
+    static void AssociatedObject_ManipulationStarting(object sender, Microsoft.UI.Xaml.Input.ManipulationStartingRoutedEventArgs e)
     {                            
         var item = (UIElement)sender;        
         if (e.Handled) { return; }        
@@ -173,7 +173,7 @@ public abstract class ManipulationBehaviorBase : Behavior<UIElement>
         }
     }
 
-    static void AssociatedObject_ManipulationStarted(object sender, Windows.UI.Xaml.Input.ManipulationStartedRoutedEventArgs e)
+    static void AssociatedObject_ManipulationStarted(object sender, Microsoft.UI.Xaml.Input.ManipulationStartedRoutedEventArgs e)
     {        
         var item = (UIElement)sender;
         if (!_pointerPressedMap.TryGetValue(item, out bool isPointerPressed) || !isPointerPressed) { return; }
@@ -186,7 +186,7 @@ public abstract class ManipulationBehaviorBase : Behavior<UIElement>
         }
     }
 
-    static void AssociatedObject_ManipulationDelta(object sender, Windows.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs e)
+    static void AssociatedObject_ManipulationDelta(object sender, Microsoft.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs e)
     {        
         var item = (UIElement)sender;
         if (!_pointerPressedMap.TryGetValue(item, out bool isPointerPressed) || !isPointerPressed) { return; }
@@ -197,7 +197,7 @@ public abstract class ManipulationBehaviorBase : Behavior<UIElement>
         }
     }
 
-    static void AssociatedObject_ManipulationInertiaStarting(object sender, Windows.UI.Xaml.Input.ManipulationInertiaStartingRoutedEventArgs e)
+    static void AssociatedObject_ManipulationInertiaStarting(object sender, Microsoft.UI.Xaml.Input.ManipulationInertiaStartingRoutedEventArgs e)
     {        
         if (_handlersMap.TryGetValue((UIElement)sender, out var behaviors) is false) { throw new InvalidOperationException(); }
         foreach (var behavior in behaviors)
@@ -206,7 +206,7 @@ public abstract class ManipulationBehaviorBase : Behavior<UIElement>
         }
     }
 
-    static void AssociatedObject_ManipulationCompleted(object sender, Windows.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e)
+    static void AssociatedObject_ManipulationCompleted(object sender, Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e)
     {        
         var item = (UIElement)sender;
         if (!_pointerPressedMap.TryGetValue(item, out bool isPointerPressed) || !isPointerPressed) { return; }

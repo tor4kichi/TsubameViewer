@@ -15,7 +15,7 @@ using TsubameViewer.Core.Models.ImageViewer.ImageSource;
 using TsubameViewer.Core.Models.Maintenance;
 using TsubameViewer.Core.Models.SourceFolders;
 using Windows.Storage;
-using Windows.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Media.Imaging;
 using StorageItemTypes = TsubameViewer.Core.Models.StorageItemTypes;
 
 #nullable enable

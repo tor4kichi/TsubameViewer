@@ -44,9 +44,6 @@
   <MenuFlyoutItem x:Name="OpenWithExternalAppMenuItem"
                   Text="{i18nExt:Localize Key=OpenWithExternalApplication}" />
 
-  <MenuFlyoutItem x:Name="AddSecondaryTile" Text="{i18nExt:Localize Key=AddSecondaryTile}" />
-  <MenuFlyoutItem x:Name="RemoveSecondaryTile" Text="{i18nExt:Localize Key=RemoveSecondaryTile}" />
-
   <MenuFlyoutSeparator x:Name="FileControlMenuSeparator" />
   <MenuFlyoutItem x:Name="StorageItemDeleteMenuItem"
                   Text="{i18nExt:Localize Key=Delete}" />

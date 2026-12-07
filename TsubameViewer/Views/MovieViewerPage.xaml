@@ -19,9 +19,9 @@
       xmlns:models="using:TsubameViewer.Core.Models.FolderItemListing"
       xmlns:vm="using:TsubameViewer.ViewModels"
       xmlns:animation="using:CommunityToolkit.WinUI.Animations"
-      xmlns:fluentIcon="using:FluentIcons.Uwp"
+      xmlns:fluentIcon="using:FluentIcons.WinUI"
       xmlns:mediaProps="using:Windows.Media.MediaProperties"
-      xmlns:media="using:Windows.UI.Xaml.Media"
+      xmlns:media="using:Microsoft.UI.Xaml.Media"
       mc:Ignorable="d"
       xmlns:Windows10version1903="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractPresent(Windows.Foundation.UniversalApiContract, 8)"
       xmlns:ctwu="using:CommunityToolkit.WinUI"
@@ -40,7 +40,7 @@
           <ToggleButton IsChecked="{x:Bind IsFavoriteCurrentFolderOrArchive, Mode=TwoWay}"
                         ToolTipService.ToolTip="{i18nExt:Localize Key=Favorite_AddItem}"
                         ToolTipService.Placement="Bottom"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand">
+                        >
             <SymbolIcon Symbol="Favorite"
                         Style="{StaticResource TitlebarSymbolIcon}" />
           </ToggleButton>
@@ -49,7 +49,7 @@
                         ToolTipService.ToolTip="{i18nExt:Localize Key=MovieViewer_VideoEffect}"
                         ToolTipService.Placement="Bottom"
                         AccessKey="E"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand">
+                        >
             <fluentIcon:SymbolIcon Symbol="BrightnessHigh" />
           </ToggleButton>
 
@@ -58,7 +58,7 @@
                         ToolTipService.ToolTip="{i18nExt:Localize Key=EditViewerTransform}"
                         ToolTipService.Placement="Bottom"
                         AccessKey="A"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand">
+                        >
             <SymbolIcon Symbol="ZoomIn"
                         Style="{StaticResource TitlebarSymbolIcon}">
             </SymbolIcon>
@@ -68,7 +68,7 @@
                         ToolTipService.ToolTip="{i18nExt:Localize Key=MovieViewer_PlayerRotate}"
                         ToolTipService.Placement="Bottom"
                         AccessKey="R"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand">
+                        >
             <SymbolIcon Symbol="Orientation"
                         Style="{StaticResource TitlebarSymbolIcon}">
             </SymbolIcon>
@@ -78,7 +78,7 @@
                         ToolTipService.ToolTip="{i18nExt:Localize Key=MovieViewer_IsHorizontalMirror}"
                         ToolTipService.Placement="Bottom"
                         AccessKey="H"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand">
+                        >
             <SymbolIcon Symbol="Sort"
                         Style="{StaticResource TitlebarSymbolIcon}">
               <SymbolIcon.RenderTransform>
@@ -91,7 +91,7 @@
                   ToolTipService.ToolTip="{i18nExt:Localize Key=MovieViewer_SC_ToggleFullScreen}"
                   ToolTipService.Placement="Bottom"
                   AccessKey="F"
-                  ctwu:FrameworkElementExtensions.Cursor="Hand">
+                  >
             <SymbolIcon Symbol="FullScreen"
                         Style="{StaticResource TitlebarSymbolIcon}">
             </SymbolIcon>
@@ -670,7 +670,7 @@
                   Click="PreviousChapterButton_Click"
                   ToolTipService.ToolTip="{i18nExt:Localize Key=MovieViewer_PreviousChapter}"
                   AutomationProperties.Name="{i18nExt:Localize Key=MovieViewer_PreviousChapter}"
-                  ctwu:FrameworkElementExtensions.Cursor="Hand">
+                  >
             <SymbolIcon Symbol="Previous" />
           </Button>
           <TextBlock x:Name="CurrentChapterName"
@@ -686,7 +686,7 @@
                   Click="NextChapterButton_Click"
                   ToolTipService.ToolTip="{i18nExt:Localize Key=MovieViewer_NextChapter}"
                   AutomationProperties.Name="{i18nExt:Localize Key=MovieViewer_NextChapter}"
-                  ctwu:FrameworkElementExtensions.Cursor="Hand">
+                  >
             <SymbolIcon Symbol="Next" />
           </Button>
         </Grid>
@@ -732,7 +732,7 @@
                     PointerPressed="VideoPositionSliderWall_PointerPressed"
                     PointerReleased="VideoPositionSliderWall_PointerReleased"
                     PointerExited="VideoPositionSliderWall_PointerExited"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand"
+                    
                     Margin="8 0">
 
             </Border>
@@ -776,7 +776,7 @@
             <Button ToolTipService.ToolTip="{i18nExt:Localize Key=MovieViewer_Subtitles}"
                     MinWidth="60"
                     Height="40"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand">
+                    >
               <SymbolIcon Symbol="ClosedCaption"
                           RenderTransformOrigin="0.5, 0.5">
                 <SymbolIcon.RenderTransform>
@@ -795,7 +795,7 @@
             <Button Content="{x:Bind ToPlaybackRateString(_vm.PageSettings.PlaybackRate), Mode=OneWay}"
                     MinWidth="60"
                     Height="40"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand">
+                    >
               <Button.Flyout>
                 <Flyout Opened="MenuFlyout_Opened"
                         Closed="MenuFlyout_Closed"
@@ -813,8 +813,7 @@
                                 Value="32" />
                         <Setter Property="FontSize"
                                 Value="16" />
-                        <Setter Property="ctwu:FrameworkElementExtensions.Cursor"
-                                Value="Hand" />
+                        
                       </Style>
                     </StackPanel.Resources>
                     <Slider HorizontalAlignment="Stretch"
@@ -828,7 +827,7 @@
                             x:Name="PlaybackRateSlider"
                             IsThumbToolTipEnabled="True"
                             ThumbToolTipValueConverter="{StaticResource ToPlaybackRateConverter}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand" />
+                             />
                     <Grid>
                       <TextBlock Text="x0.1"
                                  HorizontalAlignment="Left" />
@@ -898,7 +897,7 @@
             
 
             <Button Height="40" Width="48"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand">
+                    >
               <SymbolIcon Symbol="Setting" />
 
               <Button.Flyout>
@@ -968,7 +967,7 @@
                     Height="40"
                     Width="48"
                     AccessKey="P"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand">
+                    >
               <SymbolIcon Symbol="Play" />
             </Button>
 
@@ -982,7 +981,7 @@
                           HorizontalContentAlignment="Stretch"
                           VerticalContentAlignment="Stretch"
                           AccessKey="J"
-                          ctwu:FrameworkElementExtensions.Cursor="Hand">
+                          >
               <Grid>
                 <TextBlock Text="1" HorizontalAlignment="Left" VerticalAlignment="Top"
                            Style="{StaticResource CaptionTextBlockStyle}"/>
@@ -1004,7 +1003,7 @@
                           HorizontalContentAlignment="Stretch"
                           VerticalContentAlignment="Stretch"
                           AccessKey="K"
-                          ctwu:FrameworkElementExtensions.Cursor="Hand">
+                          >
               <RepeatButton.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Right" />
               </RepeatButton.KeyboardAccelerators>
@@ -1028,7 +1027,7 @@
                     Height="40"
                     Width="48"
                     AccessKey="M"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand">
+                    >
               <fluentIcon:SymbolIcon Symbol="Speaker2" />
             </Button>
             <Slider Value="{x:Bind SoundVolume_Display, Mode=OneWay}"
@@ -1040,7 +1039,7 @@
                     Margin="0 4 0 0"
                     ThumbToolTipValueConverter="{StaticResource DoubleToPercentTextConverter}"
                     PointerReleased="ControlUI_SoundVolumeSlider_PointerReleased"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand" />
+                     />
           </StackPanel>
         </uwpControls:DockPanel>
       </StackPanel>
@@ -1108,7 +1107,7 @@
               Height="48"
               Width="48"
               Margin="16"
-              ctwu:FrameworkElementExtensions.Cursor="Hand">
+              >
         <SymbolIcon Symbol="Clear" />
       </Button>
     </Grid>
@@ -1141,7 +1140,7 @@
                     VerticalAlignment="Bottom"
                     Height="48"
                     Width="48"                    
-                    ctwu:FrameworkElementExtensions.Cursor="Hand">
+                    >
               <SymbolIcon Symbol="Clear" />
             </Button>
           </StackPanel>
@@ -1288,7 +1287,7 @@
                 VerticalAlignment="Stretch"
                 Margin="1 1 0 0"
                 CornerRadius="12"
-                ctwu:FrameworkElementExtensions.Cursor="Hand">
+                >
           <SymbolIcon Symbol="Clear" />
         </Button>
       </Grid>

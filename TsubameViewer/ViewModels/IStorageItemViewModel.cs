@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using TsubameViewer.Core.Models;
 using TsubameViewer.Core.Models.ImageViewer;
-using Windows.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Media.Imaging;
 #nullable enable
 namespace TsubameViewer.ViewModels;
 public interface IStorageItemViewModel : INotifyPropertyChanged

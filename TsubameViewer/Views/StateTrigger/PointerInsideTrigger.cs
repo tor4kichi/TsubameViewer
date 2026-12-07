@@ -1,13 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Input;
-using WindowsStateTriggers;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
 
 namespace TsubameViewer.Views.StateTrigger
 {
-    public sealed class PointerInsideTrigger : StateTriggerBase, ITriggerValue
+    public sealed class PointerInsideTrigger : StateTriggerBase
     {
         public UIElement Target
         {
@@ -40,7 +39,7 @@ namespace TsubameViewer.Views.StateTrigger
 
         void Item_PointerEntered(object sender, PointerRoutedEventArgs e)
         {
-            if (e.Pointer.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Touch)
+            if (e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Touch)
             {
                 return;
             }
@@ -55,7 +54,7 @@ namespace TsubameViewer.Views.StateTrigger
 
         void Item_PointerExited(object sender, PointerRoutedEventArgs e)
         {
-            if (e.Pointer.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Touch)
+            if (e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Touch)
             {
                 return;
             }

@@ -7,7 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
   xmlns:i="using:Microsoft.Xaml.Interactivity" 
   xmlns:myConv="using:TsubameViewer.Views.Converters"
-  xmlns:wst="using:WindowsStateTriggers" 
+   xmlns:wst="using:CommunityToolkit.WinUI" 
   xmlns:uwpControls="using:CommunityToolkit.WinUI.Controls"
   xmlns:myBehaviour="using:TsubameViewer.Views.Behaviors"
   xmlns:uwpUIExtensions="using:CommunityToolkit.WinUI" 
@@ -22,7 +22,7 @@
   xmlns:behaviours="using:CommunityToolkit.WinUI.Behaviors"
   xmlns:system="http://schemas.microsoft.com/winfx/2009/xaml"
   xmlns:Windows10version1903="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractPresent(Windows.Foundation.UniversalApiContract, 8)" 
-  xmlns:fluentIcon="using:FluentIcons.Uwp"
+   xmlns:fluentIcon="using:FluentIcons.WinUI"
   mc:Ignorable="d"
       xmlns:ctwu="using:CommunityToolkit.WinUI"
       xmlns:win2d="using:Microsoft.Graphics.Canvas.UI.Xaml">
@@ -50,7 +50,7 @@
                         Visibility="{x:Bind IsFavoriteAlbamDisplay, Mode=OneWay, Converter={StaticResource FalseToVisibleConverter}}"
                         ToolTipService.ToolTip="{i18nExt:Localize Key=Favorite_AddItem}"
                         ToolTipService.Placement="Bottom"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand">
+                        >
             <SymbolIcon Symbol="Favorite"
                         Style="{StaticResource TitlebarSymbolIcon}" />
           </ToggleButton>
@@ -66,7 +66,7 @@
                   Style="{StaticResource TitlebarButton}"
                   ToolTipService.ToolTip="{i18nExt:Localize Key=MovieViewer_SC_ToggleFullScreen}"
                   ToolTipService.Placement="Bottom"
-                  ctwu:FrameworkElementExtensions.Cursor="Hand">
+                  >
             <SymbolIcon Symbol="FullScreen"
                         Style="{StaticResource TitlebarSymbolIcon}">
             </SymbolIcon>
@@ -308,7 +308,7 @@
               HorizontalAlignment="Stretch"
               VerticalAlignment="Stretch"
               KeyboardAcceleratorPlacementMode="Hidden"
-              ctwu:FrameworkElementExtensions.Cursor="UpArrow">
+              >
         <Button.KeyboardAccelerators>
           <KeyboardAccelerator Key="Left" />
           <KeyboardAccelerator Key="LeftButton" />
@@ -340,7 +340,7 @@
               HorizontalAlignment="Stretch"
               VerticalAlignment="Stretch"
               KeyboardAcceleratorPlacementMode="Hidden"
-              ctwu:FrameworkElementExtensions.Cursor="UpArrow">
+              >
         <Button.KeyboardAccelerators>
           <KeyboardAccelerator Key="Right" />
           <KeyboardAccelerator Key="RightButton" />
@@ -416,8 +416,7 @@
                   Value="1" />
           <Setter Property="BorderBrush"
                   Value="{ThemeResource SystemBaseLowColor}" />
-          <Setter Property="ctwu:FrameworkElementExtensions.Cursor"
-                  Value="Hand" />
+          
         </Style>
         <Style TargetType="ToggleButton">
           <Setter Property="Height" Value="40" />
@@ -429,8 +428,7 @@
                   Value="1" />
           <Setter Property="BorderBrush"
                   Value="{ThemeResource SystemBaseLowColor}" />
-          <Setter Property="ctwu:FrameworkElementExtensions.Cursor"
-                  Value="Hand" />
+          
         </Style>
       </Grid.Resources>
 
@@ -679,7 +677,7 @@
                           Height="48"
                           Width="56"
                           Padding="8 0"
-                          ctwu:FrameworkElementExtensions.Cursor="Hand">
+                          >
               <Grid>
                 <SymbolIcon Symbol="SolidStar"
                             Visibility="{x:Bind _vm.Page1Favorite, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}">
@@ -700,7 +698,7 @@
                                  Margin="8 0 0 0"
                                  IsAccessKeyScope="True"
                                  AccessKey="1"
-                                 ctwu:FrameworkElementExtensions.Cursor="Hand">
+                                 >
               <muxc:DropDownButton.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Number1"
                                      Invoked="{x:Bind ShowBottomUI}" />
@@ -771,7 +769,7 @@
                           Height="48"
                           Width="56"
                           Padding="8 0"
-                          ctwu:FrameworkElementExtensions.Cursor="Hand">
+                          >
               <Grid>
                 <SymbolIcon Symbol="SolidStar"
                             Visibility="{x:Bind _vm.Page2Favorite, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}">
@@ -793,7 +791,7 @@
                                  Margin="0 0 8 0"
                                  IsAccessKeyScope="True"
                                  AccessKey="2"
-                                 ctwu:FrameworkElementExtensions.Cursor="Hand">
+                                 >
               <muxc:DropDownButton.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Number2" />
               </muxc:DropDownButton.KeyboardAccelerators>
@@ -874,7 +872,7 @@
                   HorizontalContentAlignment="Center"
                   Margin="0 4"
                   AccessKey="3"
-                  ctwu:FrameworkElementExtensions.Cursor="Hand">
+                  >
           <ComboBox.ItemTemplate>
             <DataTemplate>
               <TextBlock Text="{Binding}"
@@ -927,7 +925,7 @@
                   PointerPressed="PageSelectorSliderWall_PointerPressed"
                   PointerReleased="PageSelectorSliderWall_PointerReleased"
                   PointerExited="PageSelectorSliderWall_PointerExited"                  
-                  ctwu:FrameworkElementExtensions.Cursor="Hand"
+                  
                   Margin="8 0">
 
           </Border>
@@ -1102,7 +1100,7 @@
               Height="48"
               Width="48"
               Margin="16"
-              ctwu:FrameworkElementExtensions.Cursor="Hand">
+              >
         <SymbolIcon Symbol="Clear" />
       </Button>
     </Grid>
@@ -1204,10 +1202,10 @@
         </VisualState>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:CompositeStateTrigger Operator="And">
+            
               <wst:UserInteractionModeTrigger InteractionMode="Mouse" />
-              <wst:DeviceFamilyStateTrigger DeviceFamily="Desktop" />
-            </wst:CompositeStateTrigger>
+              
+            
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="PointerCursolAutoHideBehavior.IsAutoHideEnabled"
@@ -1220,8 +1218,8 @@
       <VisualStateGroup>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:EqualsStateTrigger Value="{Binding ItemType}"
-                                    EqualTo="{x:Bind domainModels:StorageItemTypes.Albam}" />
+            <wst:IsEqualStateTrigger Value="{Binding ItemType}"
+                                    To="{x:Bind domainModels:StorageItemTypes.Albam}" />
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="Page1SetThubmailImageButton.Visibility"
@@ -1236,8 +1234,8 @@
         </VisualState>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:EqualsStateTrigger Value="{Binding ItemType}"
-                                    EqualTo="{x:Bind domainModels:StorageItemTypes.Archive}" />
+            <wst:IsEqualStateTrigger Value="{Binding ItemType}"
+                                    To="{x:Bind domainModels:StorageItemTypes.Archive}" />
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="Page1OpenWithExplorerButton.Visibility"
@@ -1256,8 +1254,8 @@
       <VisualStateGroup>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:EqualsStateTrigger Value="{Binding CurrentDisplayImageSources[0].StorageItem}"
-                                    EqualTo="{x:Null}" />
+            <wst:IsEqualStateTrigger Value="{Binding CurrentDisplayImageSources[0].StorageItem}"
+                                    To="{x:Null}" />
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="Page1NameTextBlock.TextDecorations"
@@ -1270,8 +1268,8 @@
       <VisualStateGroup>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:EqualsStateTrigger Value="{Binding CurrentDisplayImageSources[1].StorageItem}"
-                                    EqualTo="{x:Null}" />
+            <wst:IsEqualStateTrigger Value="{Binding CurrentDisplayImageSources[1].StorageItem}"
+                                    To="{x:Null}" />
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="Page2NameTextBlock.TextDecorations"
@@ -1310,8 +1308,8 @@
       <VisualStateGroup>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:EqualsStateTrigger Value="{x:Bind _vm.NowDoubleImageView, Mode=OneWay}"
-                                    EqualTo="False" />
+            <wst:IsEqualStateTrigger Value="{x:Bind _vm.NowDoubleImageView, Mode=OneWay}"
+                                    To="False" />
           </VisualState.StateTriggers>
         </VisualState>
         <VisualState>
@@ -1433,7 +1431,7 @@
           <VisualState.StateTriggers>
             <!-- x:BindでバインディングしようとするとXaml internal Compile error: C9999 -->
             <wst:CompareStateTrigger Value="{Binding PageFolderNames.Length}"
-                                     CompareTo="0"
+                                     To="0"
                                      Comparison="Equal" />
           </VisualState.StateTriggers>
           <VisualState.Setters>
@@ -1473,7 +1471,7 @@
 
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:DeviceFamilyStateTrigger DeviceFamily="Desktop" />
+            
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="SwitchFullScreeMenuItem.Visibility"

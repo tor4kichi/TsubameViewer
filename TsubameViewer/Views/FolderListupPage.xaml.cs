@@ -40,14 +40,14 @@ using TsubameViewer.Views.Helpers;
 using Windows.Media.Playback;
 using Windows.Storage;
 using Windows.System;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Media.Animation;
-using Windows.UI.Xaml.Media.Imaging;
-using Windows.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Navigation;
 using ZLinq;
 using static CommunityToolkit.WinUI.Animations.Expressions.ExpressionValues;
 
@@ -210,6 +210,8 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
         //async Task d(ContainerContentChangingEventArgs args)
         try
         {
+            if (!IsLoaded) { return; }
+
             var ct = _navigationCt;
             var imageControl = args.ItemContainer.FindDescendant<Image>();
             if (args.InRecycleQueue)
@@ -238,6 +240,7 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
             _realizedItems[args.ItemContainer] = itemVM;
 
             await itemVM.InitializeAsync(ct);
+            if (!IsLoaded) { return; }
             ct.ThrowIfCancellationRequested();
             if (!_realizedItems.TryGetValue(args.ItemContainer, out var currentItem) || !ReferenceEquals(currentItem, itemVM)) { return; }
             if (imageControl != null)
@@ -727,7 +730,7 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
     void OpenItem(IStorageItemViewModel itemVM)
     {
         if (_vm.Selection.IsSelectionModeEnabled is false
-            && ((uint)Window.Current.CoreWindow.GetKeyState(Windows.System.VirtualKey.Control) & 0x01) != 0)
+            && Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
         {
             _vm.Selection.StartSelection();
             return;

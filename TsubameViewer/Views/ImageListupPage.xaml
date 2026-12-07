@@ -13,7 +13,7 @@
       xmlns:i="using:Microsoft.Xaml.Interactivity"      
       xmlns:m="using:CommunityToolkit.WinUI.Behaviors"
       xmlns:myBehaior="using:TsubameViewer.Views.Behaviors"
-      xmlns:wst="using:WindowsStateTriggers"
+       xmlns:wst="using:CommunityToolkit.WinUI"
       xmlns:models="using:TsubameViewer.Core.Models"
       xmlns:modelListing="using:TsubameViewer.Core.Models.FolderItemListing"
       xmlns:winUI="using:Microsoft.UI.Xaml.Controls"
@@ -25,7 +25,7 @@
       xmlns:Windows10version1903="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractPresent(Windows.Foundation.UniversalApiContract, 8)"
       xmlns:animations="using:CommunityToolkit.WinUI.Animations"
       xmlns:myTrigger="using:TsubameViewer.Views.StateTrigger"
-      xmlns:fluentIcon="using:FluentIcons.Uwp"
+       xmlns:fluentIcon="using:FluentIcons.WinUI"
       xmlns:storage="using:Windows.Storage"
       xmlns:ctwu="using:CommunityToolkit.WinUI"
       NavigationCacheMode="Disabled"
@@ -168,8 +168,7 @@
                   x:DataType="vm:IStorageItemViewModel">
       <UserControl x:Name="ItemControl"
                    CanDrag="True"
-                   DragStarting="ItemControl_DragStarting"
-                   DataContext="{x:Bind}">
+                   DragStarting="ItemControl_DragStarting">
         <i:Interaction.Behaviors>
           <uiNavigation:UINavigationTriggerBehavior Kind="Context1"
                                                     IsRequireFocus="True">
@@ -189,7 +188,7 @@
               PointerPressed="ImageListItem_PointerPressed"
                 PointerReleased="ImageListItem_PointerReleased"
               ContextFlyout="{StaticResource StorageItemMenuFlyout}"
-                ctwu:FrameworkElementExtensions.Cursor="Hand"
+                
               IsHitTestVisible="True"
               Background="{ThemeResource SystemAltLowColor}"
               CornerRadius="4"
@@ -213,7 +212,7 @@
                             Windows10version1903:Translation="0, 0, 8"
                             Tapped="ImageListToggleSelectButton_Tapped"
                             uwpControls:DockPanel.Dock="Left"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand">
+                            >
                 <!--<Windows10version1903:ToggleButton.Shadow>
                   <Windows10version1903:ThemeShadow />
                 </Windows10version1903:ToggleButton.Shadow>-->
@@ -263,7 +262,6 @@
       <UserControl x:Name="ItemControl"
                    CanDrag="True"
                    DragStarting="ItemControl_DragStarting"
-                   DataContext="{x:Bind}"
                    Loading="ItemControl_Loading">
         <i:Interaction.Behaviors>
           <uiNavigation:UINavigationTriggerBehavior Kind="Context1"
@@ -282,13 +280,13 @@
               PointerPressed="ImageListItem_PointerPressed"
               PointerReleased="ImageListItem_PointerReleased"
               ContextFlyout="{StaticResource StorageItemMenuFlyout}"
-              ctwu:FrameworkElementExtensions.Cursor="Hand"
+              
               IsHitTestVisible="True"
               Background="{ThemeResource SystemAltLowColor}"
               CornerRadius="4">
           <Grid>
             <Image x:Name="Image"
-                   Source="{x:Bind Image, Mode=OneWay}"
+                    Source="{Binding Path=Image, Mode=OneWay}"
                    Stretch="UniformToFill" />
             <ToggleButton x:Name="SelectionToggleButton"
                           Style="{StaticResource ImageItemSelectionToggleButtonStyle}"
@@ -320,9 +318,9 @@
                   HorizontalAlignment="Right"
                   VerticalAlignment="Bottom"
                   Margin="2"
-                  Opacity="{x:Bind Image.IsAnimatedBitmap, Mode=OneWay, Converter={StaticResource TrueToDouble1Converter}}"
+                    Opacity="{Binding Path=Image.IsAnimatedBitmap, Converter={StaticResource TrueToDouble1Converter}}"
                   IsHitTestVisible="False"
-                  Visibility="{x:Bind IsInitialized, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}">
+                   Visibility="{x:Bind IsInitialized, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}">
             <TextBlock Text="GIF"
                        Style="{StaticResource CaptionTextBlockStyle}" />
           </Border>
@@ -597,7 +595,7 @@
                     CommandParameter="{x:Bind MoveToFolderTargetSelector.SelectedItem, Mode=OneWay}"
                     HorizontalAlignment="Stretch"
                     Style="{ThemeResource AccentButtonStyle}"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand">
+                    >
               <TextBlock Text="{i18nExt:Localize Key=MoveToFolder_ItemsMoveToSelectedFolder}" />
             </Button>
           </StackPanel>
@@ -640,7 +638,7 @@
                         x:Name="ToggleDisplaySiblingFoldersButton"
                         IsEnabled="False"
                         Command="{x:Bind ToggleSiblingFolderPaneDisplayCommand}"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand" />
+                         />
                 <TextBlock Text="{x:Bind _vm.Selection.SelectedItems.Count, Mode=OneWay, Converter={StaticResource LocalizeKeyAsParametersConverter}, ConverterParameter='ImageSelection_SelectedCount'}"
                            VerticalAlignment="Center"
                            Margin="48 0" />
@@ -660,7 +658,7 @@
                             AccessKey="B"
                             BorderThickness="1"
                             BorderBrush="{ThemeResource SystemBaseLowColor}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand">
+                            >
                 <AppBarButton.Icon>
                   <SymbolIcon Symbol="Folder" />
                 </AppBarButton.Icon>
@@ -673,7 +671,7 @@
                             BorderBrush="{ThemeResource SystemBaseLowColor}"
                             Command="{x:Bind _vm.FavoriteToggleCommand}"
                             CommandParameter="{x:Bind _vm.Selection.SelectedItems, Mode=OneWay}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand">
+                            >
                 <AppBarButton.Icon>
                   <SymbolIcon Symbol="Favorite" />
                 </AppBarButton.Icon>
@@ -688,7 +686,7 @@
                             AccessKey="C"
                             BorderThickness="1"
                             BorderBrush="{ThemeResource SystemBaseLowColor}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand">
+                            >
                 <AppBarButton.Icon>
                   <SymbolIcon Symbol="Pictures" />
                 </AppBarButton.Icon>
@@ -703,7 +701,7 @@
                             CommandParameter="{x:Bind _vm.Selection.SelectedItems, Mode=OneWay}"
                             BorderThickness="1"
                             BorderBrush="{ThemeResource SystemBaseLowColor}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand">
+                            >
                 <AppBarButton.Icon>
                   <SymbolIcon Symbol="Delete" />
                 </AppBarButton.Icon>
@@ -718,7 +716,7 @@
                         Click="{x:Bind ClearSelection}"
                         Background="Transparent"
                         Height="36"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand">
+                        >
                   <Button.KeyboardAccelerators>
                     <KeyboardAccelerator Key="Escape" />
                   </Button.KeyboardAccelerators>
@@ -752,7 +750,7 @@
                               ToolTipService.ToolTip="{i18nExt:Localize Key=FileSortTitle}"
                               AccessKey="S"
                               CornerRadius="4"
-                              ctwu:FrameworkElementExtensions.Cursor="Hand">
+                              >
                 <DropDownButton.Flyout>
                   <MenuFlyout>
                     <MenuFlyoutItem Text="{i18nExt:Localize Key=Sort_Unselected}"
@@ -796,7 +794,7 @@
                       Margin="8 0 0 0"
                       XYFocusRight="{x:Bind FileDisplayModeItemsListView}"
                       Visibility="Collapsed"
-                      ctwu:FrameworkElementExtensions.Cursor="Hand">
+                      >
                 <Button.Content>
                   <SymbolIcon Symbol="More" />
                 </Button.Content>
@@ -818,7 +816,7 @@
                               Style="{StaticResource ToggleSwitchNoHeader}"
                               uwpControls:DockPanel.Dock="Right"
                               Margin="8 0 0 0"
-                              ctwu:FrameworkElementExtensions.Cursor="Hand" />
+                               />
                 <TextBlock Text="{i18nExt:Localize Key=Favorite_ShowOnlyFavorite}"
                            VerticalAlignment="Center" />
               </uwpControls:DockPanel>
@@ -830,7 +828,7 @@
                       Visibility="{x:Bind _vm.RequireRefresh, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}"
                       Style="{ThemeResource AccentButtonStyle}"
                       Margin="8 0 16 0"
-                      ctwu:FrameworkElementExtensions.Cursor="Hand"
+                      
                       IsEnabled="{x:Bind _vm.NowLoadingItems, Mode=OneWay, Converter={StaticResource BoolNegationConverter}}">
                 <StackPanel Orientation="Horizontal"
                             Spacing="4">
@@ -842,7 +840,7 @@
               </Button>
               <Border Visibility="{x:Bind _vm.HasFolderOrBookItem, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}"
                       Margin="8 0 16 0"
-                      ctwu:FrameworkElementExtensions.Cursor="Hand">
+                      >
                 <winUIControls:Segmented SelectionMode="Single"
                                          SelectionChanged="ContentViewTypeSelector_SelectionChanged"
                                          x:Name="ContentViewTypeSelector"
@@ -858,7 +856,7 @@
               <StackPanel Orientation="Horizontal"
                           Margin="8 0">
                 <TextBlock VerticalAlignment="Center"
-                           Visibility="{x:Bind _vm.NotEmptyToVisible(_vm.FilterText), Mode=OneWay}"
+                           Visibility="{x:Bind _vm.FilterText, Mode=OneWay, Converter={StaticResource StringNotEmptyToVisibleConverter}}"
                            Margin="0 0 8 0">
                   <Run Text="{x:Bind _vm.FileItemsView.Count, Mode=OneWay, Converter={StaticResource LocalizeKeyAsParametersConverter}, ConverterParameter='Search_FilteredDisplayItemsCount'}" />
                 </TextBlock>
@@ -896,8 +894,7 @@
                             Value="0" />
                     <Setter Property="HorizontalContentAlignment"
                             Value="Center" />
-                    <Setter Property="ctwu:FrameworkElementExtensions.Cursor"
-                            Value="Hand" />
+                    
                   </Style>
                 </ListView.ItemContainerStyle>
                 <ListView.ItemsPanel>
@@ -948,10 +945,9 @@
                                  ElementClearing="FileItemsRepeater_Large_ElementClearing"
                                  Visibility="Collapsed">
               <winUI:ItemsRepeater.Layout>
-                <winUI:FlowLayout MinColumnSpacing="4"
+                <winUI:UniformGridLayout MinColumnSpacing="4"
                                   MinRowSpacing="4"
-                                  Orientation="Horizontal"
-                                  LineAlignment="Start" />
+                                  Orientation="Horizontal" />
               </winUI:ItemsRepeater.Layout>
             </winUI:ItemsRepeater>
             <winUI:ItemsRepeater x:Name="FileItemsRepeater_Midium"
@@ -965,10 +961,9 @@
                                  ElementClearing="FileItemsRepeater_Large_ElementClearing"
                                  Visibility="Collapsed">
               <winUI:ItemsRepeater.Layout>
-                <winUI:FlowLayout MinColumnSpacing="6"
+                <winUI:UniformGridLayout MinColumnSpacing="6"
                                   MinRowSpacing="6"
-                                  Orientation="Horizontal"
-                                  LineAlignment="Start" />
+                                  Orientation="Horizontal" />
               </winUI:ItemsRepeater.Layout>
             </winUI:ItemsRepeater>
             <winUI:ItemsRepeater x:Name="FileItemsRepeater_Large"
@@ -982,16 +977,15 @@
                                  ElementClearing="FileItemsRepeater_Large_ElementClearing"
                                  Visibility="Collapsed">
               <winUI:ItemsRepeater.Layout>
-                <winUI:FlowLayout MinColumnSpacing="8"
+                <winUI:UniformGridLayout MinColumnSpacing="8"
                                   MinRowSpacing="8"
-                                  Orientation="Horizontal"
-                                  LineAlignment="Start" />
+                                  Orientation="Horizontal" />
               </winUI:ItemsRepeater.Layout>
             </winUI:ItemsRepeater>
             <!-- Note: ItemTemplateの切り替えでは再表示が掛からないためItemsRepeater丸ごと表示切替で対応している -->
             <!--<uwpControls:SwitchPresenter x:Name="ItemsSwitchPresenter"
-                                         Value="{x:Bind ToViewDisplayMode(_vm.FileDisplayMode), Mode=OneWay}">
-              <uwpControls:Case Value="{x:Bind local:ImageListupPage.ItemsDisplayMode_Line}"
+                                          Value="{x:Bind _vm.FileDisplayMode, Mode=OneWay}">
+              <uwpControls:Case Value="Line"
                                 IsDefault="True">
                 <winUI:ItemsRepeater x:Name="FileItemsRepeater_Line"
                                      ItemsSource="{x:Bind _vm.FileItemsView}"
@@ -1009,7 +1003,7 @@
                 </winUI:ItemsRepeater>
               </uwpControls:Case>
 
-              <uwpControls:Case Value="{x:Bind local:ImageListupPage.ItemsDisplayMode_Small}">
+              <uwpControls:Case Value="Small">
                 <winUI:ItemsRepeater x:Name="FileItemsRepeater_Small"
                                      ItemsSource="{x:Bind _vm.FileItemsView}"
                                      ItemTemplate="{StaticResource FileItemTemplate_Small}"
@@ -1019,7 +1013,7 @@
                                      ElementPrepared="FileItemsRepeater_ElementPrepared"
                                      ElementClearing="FileItemsRepeater_Large_ElementClearing">
                   <winUI:ItemsRepeater.Layout>
-                    <winUI:FlowLayout MinColumnSpacing="4"
+                    <winUI:UniformGridLayout MinColumnSpacing="4"
                                       MinRowSpacing="4"
                                       Orientation="Horizontal"
                                       LineAlignment="Start"
@@ -1027,7 +1021,7 @@
                   </winUI:ItemsRepeater.Layout>
                 </winUI:ItemsRepeater>
               </uwpControls:Case>
-              <uwpControls:Case Value="{x:Bind local:ImageListupPage.ItemsDisplayMode_Midium}">
+              <uwpControls:Case Value="Midium">
                 <winUI:ItemsRepeater x:Name="FileItemsRepeater_Midium"
                                      ItemsSource="{x:Bind _vm.FileItemsView}"
                                      ItemTemplate="{StaticResource FileItemTemplate_Midium}"
@@ -1038,14 +1032,14 @@
                                      ElementPrepared="FileItemsRepeater_ElementPrepared"
                                      ElementClearing="FileItemsRepeater_Large_ElementClearing">
                   <winUI:ItemsRepeater.Layout>
-                    <winUI:FlowLayout MinColumnSpacing="6"
+                    <winUI:UniformGridLayout MinColumnSpacing="6"
                                       MinRowSpacing="6"
                                       Orientation="Horizontal"
                                       LineAlignment="Start"/>
                   </winUI:ItemsRepeater.Layout>
                 </winUI:ItemsRepeater>
               </uwpControls:Case>
-              <uwpControls:Case Value="{x:Bind local:ImageListupPage.ItemsDisplayMode_Large}">
+              <uwpControls:Case Value="Large">
                 <winUI:ItemsRepeater x:Name="FileItemsRepeater_Large"
                                      ItemsSource="{x:Bind _vm.FileItemsView}"
                                      ItemTemplate="{StaticResource FileItemTemplate_Large}"
@@ -1056,7 +1050,7 @@
                                      ElementPrepared="FileItemsRepeater_ElementPrepared"
                                      ElementClearing="FileItemsRepeater_Large_ElementClearing">
                   <winUI:ItemsRepeater.Layout>
-                    <winUI:FlowLayout MinColumnSpacing="8"
+                    <winUI:UniformGridLayout MinColumnSpacing="8"
                                       MinRowSpacing="8"
                                       Orientation="Horizontal"
                                       LineAlignment="Start"/>
@@ -1139,7 +1133,7 @@
       <VisualStateGroup>
         <VisualState>
           <VisualState.StateTriggers>
-            <ctwu:IsEqualStateTrigger Value="{x:Bind _vm.FileDisplayMode, Mode=OneWay}">
+            <ctwu:IsEqualStateTrigger Value="{x:Bind ToViewDisplayMode(_vm.FileDisplayMode), Mode=OneWay}">
               <ctwu:IsEqualStateTrigger.To>
                 <modelListing:FileDisplayMode>Line</modelListing:FileDisplayMode>
               </ctwu:IsEqualStateTrigger.To>
@@ -1248,7 +1242,7 @@
           <VisualState.StateTriggers>
             <StateTrigger IsActive="{x:Bind _vm.HasFileItem, Mode=OneWay}" />
             <!-- Note: ファイルの表示方法切替の時に 0になると一瞬表示が消えてしまう -->
-            <!--<wst:EqualsStateTrigger Value="{Binding FileItems.Count}" EqualTo="0" />-->
+            <!--<wst:IsEqualStateTrigger Value="{Binding FileItems.Count}" To="0" />-->
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="FileDisplayModeItemsListView.Visibility"
@@ -1347,8 +1341,8 @@
       <VisualStateGroup>
         <VisualState>
           <VisualState.StateTriggers>
-            <wst:EqualsStateTrigger Value="{Binding CurrentFolderItem.Type}"
-                                    EqualTo="{x:Bind models:StorageItemTypes.Albam}" />
+            <wst:IsEqualStateTrigger Value="{Binding CurrentFolderItem.Type}"
+                                    To="{x:Bind models:StorageItemTypes.Albam}" />
           </VisualState.StateTriggers>
           <VisualState.Setters>
             <Setter Target="SelectAction_AlbamRemoveButton.Visibility"

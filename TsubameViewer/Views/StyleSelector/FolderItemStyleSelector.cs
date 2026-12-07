@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Text;
 using TsubameViewer.Core.Models;
 using TsubameViewer.ViewModels;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace TsubameViewer.Views.StyleSelector
 {
-    public sealed class FolderItemStyleSelector : Windows.UI.Xaml.Controls.StyleSelector
+    public sealed class FolderItemStyleSelector : Microsoft.UI.Xaml.Controls.StyleSelector
     {
         public Style AddNewFolder { get; set; }
         public Style Folder { get; set; }

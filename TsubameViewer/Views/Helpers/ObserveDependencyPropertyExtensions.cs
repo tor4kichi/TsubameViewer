@@ -1,8 +1,8 @@
 ﻿
 ﻿using System;
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_APP_SDK
 using Windows.UI.Core;
-using Windows.UI.Xaml;
+using Microsoft.UI.Xaml;
 #else
 using System.ComponentModel;
 using System.Linq;
@@ -28,7 +28,7 @@ public static class DependencyObjectExtensions
     {
         return Observable.Create<Unit>(ox =>
         {
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_APP_SDK
             void h(DependencyObject _, DependencyProperty __) => ox.OnNext(Unit.Default);
             var token = self.RegisterPropertyChangedCallback(dp, h);
             return Disposable.Create(() => self.UnregisterPropertyChangedCallback(dp, token));

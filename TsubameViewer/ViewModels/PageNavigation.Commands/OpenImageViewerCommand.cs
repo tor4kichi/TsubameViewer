@@ -11,7 +11,7 @@ using TsubameViewer.Core.Models.ImageViewer;
 using TsubameViewer.Services;
 using TsubameViewer.Services.Navigation;
 using TsubameViewer.Views;
-using Windows.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Animation;
 #nullable enable
 namespace TsubameViewer.ViewModels.PageNavigation.Commands;
 

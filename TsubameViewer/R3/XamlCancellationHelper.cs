@@ -5,8 +5,8 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using System.Diagnostics;
 
 #nullable enable
@@ -45,7 +45,7 @@ public static class XamlCancellationHelper
 
     public static CancellationToken GetCancellationTokenOnNavigatingFrom(this Page page)
     {
-        static void Frame_Navigating(object sender, Windows.UI.Xaml.Navigation.NavigatingCancelEventArgs e)
+        static void Frame_Navigating(object sender, Microsoft.UI.Xaml.Navigation.NavigatingCancelEventArgs e)
         {
             var frame = (Frame)sender;
             frame.Navigating -= Frame_Navigating;

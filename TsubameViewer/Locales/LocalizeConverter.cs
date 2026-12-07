@@ -1,7 +1,7 @@
 ﻿using I18NPortable;
 using CommunityToolkit.WinUI;
 using System;
-using Windows.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Data;
 
 namespace TsubameViewer.Locales;
 

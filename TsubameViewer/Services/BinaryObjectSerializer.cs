@@ -14,6 +14,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using TsubameViewer.Core.Contracts.Services;
 using Windows.Storage;
+using Windows.Storage.Streams;
 using Windows.System;
 
 #nullable enable
@@ -88,10 +89,10 @@ public partial class BytesApplicationDataStorageHelper : IStorageHelper
     /// <param name="user">App data user owner.</param>
     /// <param name="objectSerializer">Serializer for converting stored values. Defaults to <see cref="Toolkit.Helpers.SystemSerializer"/>.</param>
     /// <returns>A new instance of ApplicationDataStorageHelper.</returns>
-    public static async Task<ApplicationDataStorageHelper> GetForUserAsync(User user, Toolkit.Helpers.IObjectSerializer? objectSerializer = null)
+    public static async Task<BytesApplicationDataStorageHelper> GetForUserAsync(User user, IBytesObjectSerializer? objectSerializer = null)
     {
         var appData = await ApplicationData.GetForUserAsync(user);
-        return new ApplicationDataStorageHelper(appData, objectSerializer);
+        return new BytesApplicationDataStorageHelper(appData, objectSerializer);
     }
 
     /// <summary>
@@ -307,8 +308,14 @@ public partial class BytesApplicationDataStorageHelper : IStorageHelper
         {
             if (await folder.TryGetItemAsync(filePath) is StorageFile file)
             {
-                var stream = await file.ReadBytesAsync();
-                return Serializer.Deserialize<T>(stream);
+                var buffer = await FileIO.ReadBufferAsync(file);
+                var bytes = new byte[buffer.Length];
+                using (var reader = DataReader.FromBuffer(buffer))
+                {
+                    reader.ReadBytes(bytes);
+                }
+
+                return Serializer.Deserialize<T>(bytes);
             }
             else { return default; }
         }
@@ -335,7 +342,15 @@ public partial class BytesApplicationDataStorageHelper : IStorageHelper
 
     async Task<StorageFile> CreateFileAsync<T>(StorageFolder folder, string filePath, T value)
     {
-        return await StorageFileHelper.WriteBytesToFileAsync(folder, Serializer.Serialize(value), NormalizePath(filePath), CreationCollisionOption.ReplaceExisting);
+        var normalizedPath = NormalizePath(filePath);
+        var directoryPath = Path.GetDirectoryName(normalizedPath);
+        var targetFolder = string.IsNullOrEmpty(directoryPath)
+            ? folder
+            : await folder.CreateFolderAsync(directoryPath, CreationCollisionOption.OpenIfExists);
+        var file = await targetFolder.CreateFileAsync(Path.GetFileName(normalizedPath), CreationCollisionOption.ReplaceExisting);
+        var bytes = Serializer.Serialize(value) ?? throw new InvalidOperationException("The serializer returned no data.");
+        await FileIO.WriteBytesAsync(file, bytes);
+        return file;
     }
 
     async Task CreateFolderAsync(StorageFolder folder, string folderPath)

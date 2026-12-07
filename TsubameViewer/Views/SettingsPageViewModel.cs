@@ -31,7 +31,7 @@ using TsubameViewer.Views.Converters;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.UI.ViewManagement;
-using Windows.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Controls.Primitives;
 
 #nullable enable
 namespace TsubameViewer.ViewModels;
@@ -333,12 +333,7 @@ public sealed class SettingsPageViewModel : NavigationAwareViewModelBase
 
         if (_applicationSettings.IsFullScreenOnAppLaunch)
         {
-            ApplicationView.PreferredLaunchWindowingMode = ApplicationViewWindowingMode.FullScreen;
-            ApplicationView.GetForCurrentView().TryEnterFullScreenMode();
-        }
-        else
-        {
-            ApplicationView.PreferredLaunchWindowingMode = ApplicationViewWindowingMode.Auto;
+            App.MainWindow.AppWindow.SetPresenter(Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen);
         }
 
         base.OnNavigatedFrom(parameters);
@@ -356,7 +351,7 @@ public sealed class SettingsPageViewModel : NavigationAwareViewModelBase
     {
         _navigationCt = ct;
         var mode = parameters.GetNavigationMode();
-        if (mode == Windows.UI.Xaml.Navigation.NavigationMode.Refresh)
+        if (mode == Microsoft.UI.Xaml.Navigation.NavigationMode.Refresh)
         {
             return Task.CompletedTask;
         }
@@ -822,6 +817,6 @@ public sealed partial class LocaleSelectSettingItemViewModel : SettingItemViewMo
     [RelayCommand]
     void RestartApplication()
     {
-        _ = Windows.ApplicationModel.Core.CoreApplication.RequestRestartAsync("");
+        Microsoft.Windows.AppLifecycle.AppInstance.Restart("");
     }
 }

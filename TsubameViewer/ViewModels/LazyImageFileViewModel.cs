@@ -19,7 +19,7 @@ using TsubameViewer.ViewModels.SourceFolders;
 using TsubameViewer.Views.Converters;
 using TsubameViewer.Views.Helpers;
 using Windows.Storage;
-using Windows.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Media.Imaging;
 using StorageItemTypes = TsubameViewer.Core.Models.StorageItemTypes;
 #nullable enable
 namespace TsubameViewer.ViewModels;

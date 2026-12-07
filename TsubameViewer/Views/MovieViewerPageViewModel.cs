@@ -34,7 +34,7 @@ using Windows.Media.MediaProperties;
 using Windows.Storage;
 using Windows.Storage.Search;
 using Windows.UI.ViewManagement;
-using Windows.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media;
 #nullable enable
 namespace TsubameViewer.ViewModels;
 

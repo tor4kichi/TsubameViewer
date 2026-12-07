@@ -39,23 +39,22 @@ using TsubameViewer.ViewModels;
 using TsubameViewer.ViewModels.PageNavigation;
 using TsubameViewer.ViewModels.SourceFolders;
 using TsubameViewer.Views.Helpers;
-using Windows.ApplicationModel.Core;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.Services.Store;
 using Windows.Storage;
 using Windows.System;
 using Windows.UI;
-using Windows.UI.Core;
 using Windows.UI.ViewManagement;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Markup;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Media.Animation;
-using Windows.UI.Xaml.Navigation;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Navigation;
 #nullable enable
 namespace TsubameViewer.Views;
 
@@ -127,14 +126,12 @@ public sealed partial class AppShell : UserControl
 
         InitializeInAppNotification();
 
-        SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility = AppViewBackButtonVisibility.Collapsed;
-
-        var coreTitleBar = CoreApplication.GetCurrentView().TitleBar;
-        coreTitleBar.ExtendViewIntoTitleBar = true;
-        coreTitleBar.IsVisibleChanged += CoreTitleBar_IsVisibleChanged;        
-
-        var appView = ApplicationView.GetForCurrentView();
-        appView.VisibleBoundsChanged += AppView_VisibleBoundsChanged;
+        var appWindow = App.MainWindow.AppWindow;
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            appWindow.TitleBar.ExtendsContentIntoTitleBar = true;
+        }
+        appWindow.Changed += AppWindow_Changed;
 
         ViewerFrame.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, ViewerFrame_VisibilityChanged);
         ThirdaryFrame.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, ViewerFrame_VisibilityChanged);
@@ -152,25 +149,25 @@ public sealed partial class AppShell : UserControl
             {
                 Tooltip = startMultiSelectionText,
                 Invoked = () => _vm.StartSelectionCommand.Execute(null),
-                Icon = new FluentIcons.Uwp.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.Multiselect },
+                Icon = new FluentIcons.WinUI.SymbolIcon()
             },
             new MenuItemInvokeActionViewModel()
             {
                 Tooltip = addNewFolderText,
                 Invoked = () => _vm.SourceChoiceCommand.Execute(null),
-                Icon = new FluentIcons.Uwp.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.ImageAdd },
+                Icon = new FluentIcons.WinUI.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.ImageAdd },
             },
             new MenuItemInvokeActionViewModel()
             {
                 Tooltip = refreshLatestText,
                 Invoked = () => _vm.RefreshNavigationCommand.Execute(null),
-                Icon = new FluentIcons.Uwp.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.ArrowSync },
+                Icon = new FluentIcons.WinUI.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.ArrowSync },
             },
             new MenuItemInvokeActionViewModel()
             {
                 Tooltip = settingsText,
                 Invoked = () => _vm.OpenPageCommand.Execute(nameof(SettingsPage)),
-                Icon = new FluentIcons.Uwp.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.Settings },
+                Icon = new FluentIcons.WinUI.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.Settings },
             }
         };
 
@@ -180,31 +177,31 @@ public sealed partial class AppShell : UserControl
             {
                 Title = startMultiSelectionText,
                 Invoked = () => _vm.StartSelectionCommand.Execute(null),
-                Icon = new FluentIcons.Uwp.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.Multiselect },
+                Icon = new FluentIcons.WinUI.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.Multiselect },
             },
             new MenuItemInvokeActionViewModel()
             {
                 Title = addNewFolderText,
                 Invoked = () => _vm.SourceChoiceCommand.Execute(null),
-                Icon = new FluentIcons.Uwp.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.ImageAdd },
+                Icon = new FluentIcons.WinUI.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.ImageAdd },
             },
             new MenuItemInvokeActionViewModel()
             {
                 Title = refreshLatestText,
                 Invoked = () => _vm.RefreshNavigationCommand.Execute(null),
-                Icon = new FluentIcons.Uwp.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.ArrowSync },
+                Icon = new FluentIcons.WinUI.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.ArrowSync },
             },
             new MenuItemInvokeActionViewModel()
             {
                 Title = "SendFeedbackForMsFormAsShort".Translate(),
                 Invoked = () => OpenMsFormFeedbackPage(),
-                Icon = new FluentIcons.Uwp.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.Comment },
+                Icon = new FluentIcons.WinUI.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.Comment },
             },
             new MenuItemInvokeActionViewModel()
             {
                 Title = settingsText,
                 Invoked = () => _vm.OpenPageCommand.Execute(nameof(SettingsPage)),
-                Icon = new FluentIcons.Uwp.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.Settings },
+                Icon = new FluentIcons.WinUI.SymbolIcon() {Symbol = FluentIcons.Common.Symbol.Settings },
             }
         };
 
@@ -238,10 +235,8 @@ public sealed partial class AppShell : UserControl
     void AppShell_Loaded(object sender, RoutedEventArgs e)
     {
         App.LogStartupStage("AppShell.Loaded");
-        CoreApplicationViewTitleBar coreTitleBar =
-            CoreApplication.GetCurrentView().TitleBar;
-        var appView = ApplicationView.GetForCurrentView();
-        UpdateTitleBarDisplay(coreTitleBar.IsVisible, appView.IsFullScreenMode);
+        var appWindow = App.MainWindow.AppWindow;
+        UpdateTitleBarDisplay(IsTitleBarVisible(appWindow), IsFullScreen(appWindow));
 
         if (!_postStartupMaintenanceScheduled)
         {
@@ -257,7 +252,7 @@ public sealed partial class AppShell : UserControl
         CompositionTarget.Rendering -= AppShell_FirstFrameRendered;
         App.LogStartupStage("FirstCompositionFrame");
 
-        bool wasEnqueued = _dispatcherQueue.TryEnqueue(Windows.System.DispatcherQueuePriority.Low, () =>
+        bool wasEnqueued = _dispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             App.Current.MaintenanceAsync().FireAndForgetSafe("Launch-time maintenance");
 
@@ -312,23 +307,21 @@ public sealed partial class AppShell : UserControl
         DependencyProperty.Register(nameof(NowShowTitlebarInFullScreenAndThirdaryVisible), typeof(bool), typeof(AppShell), new PropertyMetadata(false));
 
 
-    void AppView_VisibleBoundsChanged(ApplicationView sender, object args)
+    void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
     {
-        CoreApplicationViewTitleBar coreTitleBar =
-                    CoreApplication.GetCurrentView().TitleBar;
-        UpdateTitleBarDisplay(coreTitleBar.IsVisible, sender.IsFullScreenMode);
-    }
-
-    void CoreTitleBar_IsVisibleChanged(CoreApplicationViewTitleBar sender, object args)
-    {
-        var appView = ApplicationView.GetForCurrentView();
-        UpdateTitleBarDisplay(sender.IsVisible, appView.IsFullScreenMode);
+        UpdateTitleBarDisplay(IsTitleBarVisible(sender), IsFullScreen(sender));
     }
 
     void ViewerFrame_VisibilityChanged(DependencyObject sender, DependencyProperty property)
     {
-        UpdateFullscreenFrameDisplay(ApplicationView.GetForCurrentView().IsFullScreenMode);
+        UpdateFullscreenFrameDisplay(IsFullScreen(App.MainWindow.AppWindow));
     }
+
+    static bool IsFullScreen(AppWindow appWindow) =>
+        appWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+
+    static bool IsTitleBarVisible(AppWindow appWindow) =>
+        appWindow.IsVisible && !IsFullScreen(appWindow);
 
 
 
@@ -546,13 +539,11 @@ public sealed partial class AppShell : UserControl
         {
             m.Reply(NavigationAsyncInternal(m));
         });
-
+        
         ContentFrame.Navigated += Frame_Navigated;
-        SystemNavigationManager.GetForCurrentView().BackRequested += App_BackRequested;
-
         // Navigation Handling
-        Window.Current.CoreWindow.KeyDown += CoreWindow_KeyDown;
-        Window.Current.CoreWindow.PointerPressed += CoreWindow_PointerPressed;
+        KeyDown += AppShell_KeyDown;
+        PointerPressed += AppShell_PointerPressed;
 
         _messenger.Register<BackNavigationRequestMessage>(this, (r, m) => 
         {                
@@ -678,7 +669,7 @@ public sealed partial class AppShell : UserControl
     {
         _titlebarContentDisposable?.Dispose();
         _titlebarContentDisposable = null;
-        Window.Current.SetTitleBar(null);
+        App.MainWindow.SetTitleBar(null);
         if (frame.Content is ITitlebarContentAware tbContent)
         {
             if (tbContent.GetContent() is { } content)
@@ -697,7 +688,7 @@ public sealed partial class AppShell : UserControl
                 {
                     title ??= "";
                     Title = title;
-                    ApplicationView.GetForCurrentView().Title = title;
+                    App.MainWindow.AppWindow.Title = title;
                 });
             }
         }
@@ -708,7 +699,7 @@ public sealed partial class AppShell : UserControl
             TitlebarContent_Nallow.ContentTemplate = null;
             TitlebarContent_Nallow.Content = null;
         }
-        Window.Current.SetTitleBar(TitlebarBG);
+        App.MainWindow.SetTitleBar(TitlebarBG);
     }
 
 
@@ -719,7 +710,7 @@ public sealed partial class AppShell : UserControl
 
     void Frame_Navigated(object sender, NavigationEventArgs e)
     {        
-        if (e.NavigationMode == Windows.UI.Xaml.Navigation.NavigationMode.Refresh) { return; }
+        if (e.NavigationMode == Microsoft.UI.Xaml.Navigation.NavigationMode.Refresh) { return; }
 
         var frame = (Frame)sender;
 
@@ -862,7 +853,7 @@ public sealed partial class AppShell : UserControl
             ContentFrame.BackStack.Clear();
             _backParametersStack.Clear();
 
-            if (e.NavigationMode == Windows.UI.Xaml.Navigation.NavigationMode.New)
+            if (e.NavigationMode == Microsoft.UI.Xaml.Navigation.NavigationMode.New)
             {
                 ContentFrame.ForwardStack.Clear();
                 _forwardParametersStack.Clear();
@@ -897,14 +888,14 @@ public sealed partial class AppShell : UserControl
                     rememberBackStack = false;
                 }
 
-                if (e.NavigationMode is not Windows.UI.Xaml.Navigation.NavigationMode.New)
+                if (e.NavigationMode is not Microsoft.UI.Xaml.Navigation.NavigationMode.New)
                 {
                     rememberBackStack = false;
                 }
 
                 if (rememberBackStack)
                 {
-                    if (e.NavigationMode is Windows.UI.Xaml.Navigation.NavigationMode.New)
+                    if (e.NavigationMode is Microsoft.UI.Xaml.Navigation.NavigationMode.New)
                     {
                         _forwardParametersStack.Clear();
                     }
@@ -929,7 +920,7 @@ public sealed partial class AppShell : UserControl
             // 同一パスをImageListupPageとFolderListupPageで交互に行き来した場合に
             // FolderListupPageが２回目に現れたタイミングで１回目のImageListupPageとFOlderListupPageのバックスタック要素を削除する
             {
-                if (e.NavigationMode == Windows.UI.Xaml.Navigation.NavigationMode.New
+                if (e.NavigationMode == Microsoft.UI.Xaml.Navigation.NavigationMode.New
                     && frame.BackStack.Count >= 1
                     && (e.SourcePageType == typeof(FolderListupPage) || e.SourcePageType == typeof(ImageListupPage))
                     && frame.BackStack.TakeLast(1).All(x => x.SourcePageType == typeof(FolderListupPage) || x.SourcePageType == typeof(ImageListupPage))
@@ -1737,10 +1728,10 @@ public sealed partial class AppShell : UserControl
         await HandleViewModelNavigation(pageViewModel, pageViewModel, parameters, ct);
     }
 
-    void CoreWindow_PointerPressed(CoreWindow sender, PointerEventArgs args)
+    void AppShell_PointerPressed(object sender, PointerRoutedEventArgs args)
     {
         if (args.KeyModifiers == Windows.System.VirtualKeyModifiers.None
-            && args.CurrentPoint.Properties.IsXButton1Pressed
+            && args.GetCurrentPoint(this).Properties.IsXButton1Pressed
             )
         {
             if (CanHandleBackRequest())
@@ -1752,7 +1743,7 @@ public sealed partial class AppShell : UserControl
             }
         }
         else if (args.KeyModifiers == Windows.System.VirtualKeyModifiers.None
-            && args.CurrentPoint.Properties.IsXButton2Pressed
+            && args.GetCurrentPoint(this).Properties.IsXButton2Pressed
             )
         {
             if (CanHandleForwardRequest())
@@ -1765,9 +1756,9 @@ public sealed partial class AppShell : UserControl
         }
     }
 
-    void CoreWindow_KeyDown(CoreWindow sender, KeyEventArgs args)
+    void AppShell_KeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (args.VirtualKey == Windows.System.VirtualKey.GoBack)
+        if (args.Key == Windows.System.VirtualKey.GoBack)
         {
             if (CanHandleBackRequest())
             {
@@ -1777,7 +1768,7 @@ public sealed partial class AppShell : UserControl
                 HandleBackRequestAsync().FireAndForgetSafe();
             }
         }
-        else if (args.VirtualKey == Windows.System.VirtualKey.GoForward)
+        else if (args.Key == Windows.System.VirtualKey.GoForward)
         {
             if (CanHandleForwardRequest())
             {
@@ -1788,23 +1779,6 @@ public sealed partial class AppShell : UserControl
             }
         }
     }
-
-    void App_BackRequested(object sender, BackRequestedEventArgs e)
-    {
-        if (CanHandleBackRequest())
-        {
-            Debug.WriteLine("back navigated with SystemNavigationManager.BackRequested");
-            
-            HandleBackRequestAsync().FireAndForgetSafe();
-        }
-
-        // Note: 強制的にハンドルしないとXboxOneやタブレットでアプリを閉じる動作に繋がってしまう
-        e.Handled = true;
-    }
-
-
-
-
 
     #endregion
 
@@ -1883,8 +1857,12 @@ public sealed partial class AppShell : UserControl
             _ => throw new NotSupportedException(),
         };
 
-        var titleBar = ApplicationView.GetForCurrentView().TitleBar;
-        if ((this.RequestedTheme == ElementTheme.Default && GetWindowsTheme() == Windows.UI.Xaml.ApplicationTheme.Light)
+        var titleBar = App.MainWindow.AppWindow.TitleBar;
+        if (!AppWindowTitleBar.IsCustomizationSupported())
+        {
+            return;
+        }
+        if ((this.RequestedTheme == ElementTheme.Default && GetWindowsTheme() == Microsoft.UI.Xaml.ApplicationTheme.Light)
             || this.RequestedTheme is ElementTheme.Light
             )
         {
@@ -1906,21 +1884,21 @@ public sealed partial class AppShell : UserControl
         }
     }
 
-    public static Windows.UI.Xaml.ApplicationTheme GetWindowsTheme()
+    public static Microsoft.UI.Xaml.ApplicationTheme GetWindowsTheme()
     {
         var DefaultTheme = new Windows.UI.ViewManagement.UISettings();
         var uiTheme = DefaultTheme.GetColorValue(Windows.UI.ViewManagement.UIColorType.Background).ToString();
         if (uiTheme == "#FF000000")
         {
-            return Windows.UI.Xaml.ApplicationTheme.Dark;
+            return Microsoft.UI.Xaml.ApplicationTheme.Dark;
         }
         else if (uiTheme == "#FFFFFFFF")
         {
-            return Windows.UI.Xaml.ApplicationTheme.Light;
+            return Microsoft.UI.Xaml.ApplicationTheme.Light;
         }
         else
         {
-            return Windows.UI.Xaml.ApplicationTheme.Light;
+            return Microsoft.UI.Xaml.ApplicationTheme.Light;
         }
     }
 
@@ -1979,7 +1957,7 @@ public sealed partial class AppShell : UserControl
                     );
                 if (isAllAcceptableItem)
                 {
-                    await ApplicationViewSwitcher.TryShowAsStandaloneAsync(ApplicationView.GetForCurrentView().Id);
+                    App.MainWindow.AppWindow.Show();
                 }
 
                 var folders = dropItems.OfType<StorageFolder>().ToList();
@@ -2415,14 +2393,14 @@ public sealed partial class AppShell : UserControl
     {
         try
         {
-            var appView = ApplicationView.GetForCurrentView();
-            if (appView.IsFullScreenMode)
+            var appWindow = App.MainWindow.AppWindow;
+            if (IsFullScreen(appWindow))
             {
-                appView.ExitFullScreenMode();
+                appWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
             }
             else
             {
-                appView.TryEnterFullScreenMode();
+                appWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
             }
         }
         catch { }

@@ -42,9 +42,9 @@ using TsubameViewer.Views.Helpers;
 using Windows.Storage;
 using Windows.System;
 using Windows.UI.ViewManagement;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using ZLinq;
 #nullable enable
 namespace TsubameViewer.ViewModels;
@@ -176,8 +176,6 @@ public sealed partial class ImageListupPageViewModel
     [ObservableProperty]
     bool _nowLoadingItems;
 
-    public ISecondaryTileManager SecondaryTileManager { get; }
-    
     public OpenImageViewerCommand OpenImageViewerCommand { get; }
 
     public FileDeleteCommand FileDeleteCommand { get; }
@@ -271,7 +269,6 @@ public sealed partial class ImageListupPageViewModel
         SourceStorageItemsRepository sourceStorageItemsRepository,
         AlbamRepository albamRepository,
         ThumbnailImageManager thumbnailManager,
-        ISecondaryTileManager secondaryTileManager,
         LastIntractItemRepository folderLastIntractItemManager,
         FolderListingSettings folderListingSettings,
         DisplaySettingsByPathRepository displaySettingsByPathRepository,        
@@ -288,7 +285,6 @@ public sealed partial class ImageListupPageViewModel
         _sourceStorageItemsRepository = sourceStorageItemsRepository;
         _albamRepository = albamRepository;
         _thumbnailManager = thumbnailManager;
-        SecondaryTileManager = secondaryTileManager;
         _folderLastIntractItemManager = folderLastIntractItemManager;
         _folderListingSettings = folderListingSettings;
         _displaySettingsByPathRepository = displaySettingsByPathRepository;
@@ -590,7 +586,7 @@ public sealed partial class ImageListupPageViewModel
             // FolderItemsQueryは動作不安定を確認したため使っていない
             if (_imageCollectionContext is FolderImageCollectionContext)
             {
-                Window.Current.WindowActivationStateChanged()
+                App.MainWindow.WindowActivationStateChanged()
                     .ObserveOnCurrentSynchronizationContext()
                     .ThrottleLast(TimeSpan.FromSeconds(1))
                     .SubscribeAwait(this, static async (visible, s, ct) =>

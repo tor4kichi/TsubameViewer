@@ -347,7 +347,7 @@ public sealed class SourceStorageItemsRepository
 
     public async Task<string> AddFileTemporaryAsync(IStorageItem storageItem, string metadata)
     {
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_APP_SDK
         var list = StorageApplicationPermissions.MostRecentlyUsedList;
         string? token = null;
 
@@ -397,7 +397,7 @@ public sealed class SourceStorageItemsRepository
     public async Task<string> AddItemPersistantAsync(IStorageItem storageItem, string metadata)
     {
 
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_APP_SDK
         string? token = null;
 
         foreach (var entry in StorageApplicationPermissions.FutureAccessList.Entries)
@@ -568,7 +568,7 @@ public sealed class SourceStorageItemsRepository
     {
         var token = entry.Token;
         bool isRemoved = false;
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_APP_SDK
         if (StorageApplicationPermissions.MostRecentlyUsedList.ContainsItem(token))
         {
             StorageApplicationPermissions.MostRecentlyUsedList.Remove(token);
@@ -601,7 +601,7 @@ public sealed class SourceStorageItemsRepository
 
     public async Task<List<(IStorageItem item, string token, string metadata)>> GetParsistantItems(CancellationToken ct = default)
     {
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_APP_SDK
         var myItems = StorageApplicationPermissions.FutureAccessList.Entries;
         return await myItems.ToObservable()
             .SelectAwait(async (item, ct) =>
@@ -620,7 +620,7 @@ public sealed class SourceStorageItemsRepository
 
     public async IAsyncEnumerable<(IStorageItem item, string token, string metadata)> GetTemporaryItems([EnumeratorCancellation] CancellationToken ct = default, int maxConcurrency = 1)
     {
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_APP_SDK
         if (maxConcurrency < 1) { throw new ArgumentOutOfRangeException(nameof(maxConcurrency)); }
         ct.ThrowIfCancellationRequested();
         var list = StorageApplicationPermissions.MostRecentlyUsedList;

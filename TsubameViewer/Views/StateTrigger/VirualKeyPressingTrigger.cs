@@ -3,13 +3,18 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
 using Windows.System;
-using Windows.UI.Xaml;
-using WindowsStateTriggers;
+using Windows.UI.Core;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
+using TsubameViewer;
 
 namespace TsubameViewer.Views.StateTrigger
 {
-    public sealed class VirualKeyPressingTrigger : StateTriggerBase, ITriggerValue, IDisposable
+    public sealed class VirualKeyPressingTrigger : StateTriggerBase, IDisposable
     {
+        readonly Window _window = App.MainWindow;
+        UIElement? _inputRoot;
         private bool _IsActive;
         public bool IsActive
         {
@@ -49,55 +54,67 @@ namespace TsubameViewer.Views.StateTrigger
 
         void KeyChanged(VirtualKey key)
         {
-            Window.Current.CoreWindow.KeyDown -= CoreWindow_KeyDown;
-            Window.Current.CoreWindow.KeyUp -= CoreWindow_KeyUp;
-            Window.Current.Activated -= Current_Activated;
+            UnregisterInputHandlers();
             IsActive = false;
 
             if (key == VirtualKey.None) { return; }
 
-            IsActive = Window.Current.CoreWindow.GetAsyncKeyState(key) is Windows.UI.Core.CoreVirtualKeyStates.Down;
+            if (_window.Content is not UIElement inputRoot)
+            {
+                throw new InvalidOperationException("The main window content is not initialized.");
+            }
 
-            Window.Current.CoreWindow.KeyDown += CoreWindow_KeyDown;
-            Window.Current.CoreWindow.KeyUp += CoreWindow_KeyUp;
-            Window.Current.Activated += Current_Activated;
+            _inputRoot = inputRoot;
+            IsActive = InputKeyboardSource.GetKeyStateForCurrentThread(key) == CoreVirtualKeyStates.Down;
+            _inputRoot.KeyDown += InputRoot_KeyDown;
+            _inputRoot.KeyUp += InputRoot_KeyUp;
+            _window.Activated += Current_Activated;
         }
         
 
-        void CoreWindow_KeyDown(Windows.UI.Core.CoreWindow sender, Windows.UI.Core.KeyEventArgs args)
+        void InputRoot_KeyDown(object sender, KeyRoutedEventArgs args)
         {
-            if (args.VirtualKey == Key)
+            if (args.Key == Key)
             {
                 IsActive = true;
             }
         }
 
-        void CoreWindow_KeyUp(Windows.UI.Core.CoreWindow sender, Windows.UI.Core.KeyEventArgs args)
+        void InputRoot_KeyUp(object sender, KeyRoutedEventArgs args)
         {
-            if (args.VirtualKey == Key)
+            if (args.Key == Key)
             {
                 IsActive = false;
             }
         }
 
 
-        void Current_Activated(object sender, Windows.UI.Core.WindowActivatedEventArgs e)
+        void Current_Activated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs e)
         {
-            if (e.WindowActivationState == Windows.UI.Core.CoreWindowActivationState.Deactivated)
+            if (e.WindowActivationState == WindowActivationState.Deactivated)
             {
                 IsActive = false;
             }
             else
             {
-                IsActive = Window.Current.CoreWindow.GetAsyncKeyState(Key) is Windows.UI.Core.CoreVirtualKeyStates.Down;
+                IsActive = InputKeyboardSource.GetKeyStateForCurrentThread(Key) == CoreVirtualKeyStates.Down;
             }
         }
 
         public void Dispose()
         {
-            Window.Current.CoreWindow.KeyDown -= CoreWindow_KeyDown;
-            Window.Current.CoreWindow.KeyUp -= CoreWindow_KeyUp;
-            Window.Current.Activated -= Current_Activated;
+            UnregisterInputHandlers();
+        }
+
+        void UnregisterInputHandlers()
+        {
+            if (_inputRoot != null)
+            {
+                _inputRoot.KeyDown -= InputRoot_KeyDown;
+                _inputRoot.KeyUp -= InputRoot_KeyUp;
+                _inputRoot = null;
+            }
+            _window.Activated -= Current_Activated;
         }
     }
 }

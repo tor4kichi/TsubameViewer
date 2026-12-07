@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 using Windows.Foundation;
 using Windows.UI.Core;
 using Windows.UI.Input;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
 #nullable enable
 namespace TsubameViewer.Views;
 public static class PointerRoutedEventArgsExtensions

@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 using Windows.UI;
-using Windows.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Data;
 
 namespace TsubameViewer.Views.Converters
 {
@@ -12,7 +12,7 @@ namespace TsubameViewer.Views.Converters
         {
             if (value is Color color)
             {
-                return color != Colors.Transparent;
+                return color != Windows.UI.Color.FromArgb(0, 0, 0, 0);
             }
 
             throw new NotSupportedException();

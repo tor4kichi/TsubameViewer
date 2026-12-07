@@ -39,8 +39,8 @@ using Windows.Devices.Geolocation;
 using Windows.Storage;
 using Windows.System;
 using Windows.UI.ViewManagement;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Navigation;
 using ZLinq;
 #nullable enable
 namespace TsubameViewer.ViewModels;
@@ -154,7 +154,6 @@ public sealed partial class FolderListupPageViewModel
     readonly DisplaySettingsByPathRepository _displaySettingsByPathRepository;
     public FolderListingSettings FolderListingSettings { get; }
 
-    public ISecondaryTileManager SecondaryTileManager { get; }
     public OpenFolderItemCommand OpenFolderItemCommand { get; }
 
     public FileDeleteCommand FileDeleteCommand { get; }
@@ -229,7 +228,6 @@ public sealed partial class FolderListupPageViewModel
         AlbamRepository albamRepository,
         ImageCollectionManager imageCollectionManager,
         SourceStorageItemsRepository sourceStorageItemsRepository,
-        ISecondaryTileManager secondaryTileManager,
         LastIntractItemRepository folderLastIntractItemManager,
         ThumbnailImageManager thumbnailManager,            
         DisplaySettingsByPathRepository displaySettingsByPathRepository,
@@ -244,7 +242,6 @@ public sealed partial class FolderListupPageViewModel
         _albamRepository = albamRepository;
         _imageCollectionManager = imageCollectionManager;
         _sourceStorageItemsRepository = sourceStorageItemsRepository;
-        SecondaryTileManager = secondaryTileManager;
         _folderLastIntractItemManager = folderLastIntractItemManager;
         _thumbnailManager = thumbnailManager;            
         _displaySettingsByPathRepository = displaySettingsByPathRepository;
@@ -497,7 +494,7 @@ public sealed partial class FolderListupPageViewModel
         // FolderItemsQueryは動作不安定を確認したため使っていない
         if (_imageCollectionContext != null)
         {
-            Window.Current.WindowActivationStateChanged()                    
+            App.MainWindow.WindowActivationStateChanged()
                 .ObserveOnCurrentSynchronizationContext()
                 .ThrottleLast(TimeSpan.FromSeconds(1))
                 .SubscribeAwait(this, static async (visible, s, ct) =>

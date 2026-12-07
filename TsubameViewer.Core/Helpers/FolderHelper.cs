@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Storage;
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_APP_SDK
 using Windows.Storage.Search;
 using ZLinq;
 #endif
@@ -41,7 +41,7 @@ public static class FolderHelper
     }
 
 
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_APP_SDK
 
     public static uint GetEnumeratorOneTimeGetCount = 100;
     public static async IAsyncEnumerable<IStorageItem> ToAsyncEnumerable(this StorageItemQueryResult query, [EnumeratorCancellation] CancellationToken ct = default)

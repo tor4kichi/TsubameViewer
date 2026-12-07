@@ -3,30 +3,30 @@ using System.Collections.Generic;
 using System.Text;
 using TsubameViewer.Core.Models;
 using TsubameViewer.ViewModels;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 #nullable enable
 namespace TsubameViewer.Views.TemplateSelector;
 
 public sealed class FolderItemTemplateSelector : DataTemplateSelector
 {
-    public Windows.UI.Xaml.DataTemplate? LazyFolderOrArchiveFile { get; set; }
-    public Windows.UI.Xaml.DataTemplate? AddNewFolder { get; set; }
-    public Windows.UI.Xaml.DataTemplate? Folder { get; set; }
-    public Windows.UI.Xaml.DataTemplate? Image { get; set; }
-    public Windows.UI.Xaml.DataTemplate? Archive { get; set; }
-    public Windows.UI.Xaml.DataTemplate? ArchiveFolder { get; set; }
-    public Windows.UI.Xaml.DataTemplate? Albam { get; set; }
-    public Windows.UI.Xaml.DataTemplate? AlbamImage { get; set; }
-    public Windows.UI.Xaml.DataTemplate? EBook { get; set; }
-    public Windows.UI.Xaml.DataTemplate? Movie { get; set; }
+    public Microsoft.UI.Xaml.DataTemplate? LazyFolderOrArchiveFile { get; set; }
+    public Microsoft.UI.Xaml.DataTemplate? AddNewFolder { get; set; }
+    public Microsoft.UI.Xaml.DataTemplate? Folder { get; set; }
+    public Microsoft.UI.Xaml.DataTemplate? Image { get; set; }
+    public Microsoft.UI.Xaml.DataTemplate? Archive { get; set; }
+    public Microsoft.UI.Xaml.DataTemplate? ArchiveFolder { get; set; }
+    public Microsoft.UI.Xaml.DataTemplate? Albam { get; set; }
+    public Microsoft.UI.Xaml.DataTemplate? AlbamImage { get; set; }
+    public Microsoft.UI.Xaml.DataTemplate? EBook { get; set; }
+    public Microsoft.UI.Xaml.DataTemplate? Movie { get; set; }
 
-    protected override Windows.UI.Xaml.DataTemplate? SelectTemplateCore(object item)
+    protected override Microsoft.UI.Xaml.DataTemplate? SelectTemplateCore(object item)
     {
         return SelectTemplateCore(item, null!);
     }
-    protected override Windows.UI.Xaml.DataTemplate? SelectTemplateCore(object item, DependencyObject container)
+    protected override Microsoft.UI.Xaml.DataTemplate? SelectTemplateCore(object item, DependencyObject container)
     {        
         if (item is LazyFolderOrArchiveFileViewModel)
         {

@@ -20,9 +20,9 @@ using TsubameViewer.ViewModels.PageNavigation.Commands;
 using TsubameViewer.ViewModels.SourceFolders.Commands;
 using TsubameViewer.Views.Helpers;
 using Windows.Storage;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using ZLinq;
 
 #nullable enable
@@ -54,8 +54,6 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
         SaveImageMenuItem.Command = Ioc.Default.GetService<SaveImageCommand>();
         SaveArchiveDirectoryMenuItem.Command = Ioc.Default.GetService<SaveArchiveDirectoryToArchiveCommand>();
         StorageItemDeleteMenuItem.Command = Ioc.Default.GetService<FileDeleteCommand>();
-        AddSecondaryTile.Command = Ioc.Default.GetService<SecondaryTileAddCommand>();
-        RemoveSecondaryTile.Command = Ioc.Default.GetService<SecondaryTileRemoveCommand>();
         OpenWithExplorerItem.Command = Ioc.Default.GetService<OpenWithExplorerCommand>();
         SelectedItems_OpenWithExplorerItem.Command = OpenWithExplorerItem.Command;
         OpenWithExternalAppMenuItem.Command = Ioc.Default.GetService<OpenWithExternalApplicationCommand>();
@@ -65,7 +63,6 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
         _isInitialized = true;
     }
 
-    readonly Lazy<ISecondaryTileManager> _secondaryTileManager = new(() => Ioc.Default.GetRequiredService<ISecondaryTileManager>());
     readonly Lazy<FavoriteAlbam> _favoriteAlbam = new(() => Ioc.Default.GetRequiredService<FavoriteAlbam>());
     readonly Lazy<LocalBookmarkRepository> _bookmarkRepository = new(() => Ioc.Default.GetRequiredService<LocalBookmarkRepository>());
     bool _isAddingFolderToAppMenu;
@@ -145,21 +142,6 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
             RemoveFromAccessListMenuItem.CommandParameter = itemVM;
             RemoveFromAccessListMenuItem.Visibility = IsRootPage.TrueToVisible();
 
-            if (itemVM.Path is not null)
-            {
-                bool isExistTile = _secondaryTileManager.Value.ExistTile(itemVM.Path);
-                AddSecondaryTile.CommandParameter = itemVM;
-                AddSecondaryTile.Visibility = isExistTile.FalseToVisible();
-
-                RemoveSecondaryTile.CommandParameter = itemVM;
-                RemoveSecondaryTile.Visibility = isExistTile.TrueToVisible();
-            }
-            else
-            {
-                AddSecondaryTile.Visibility = Visibility.Collapsed;
-                RemoveSecondaryTile.Visibility = Visibility.Collapsed;
-            }
-
             StorageItemDeleteMenuItem.CommandParameter = itemVM;
             StorageItemDeleteMenuItem.Visibility = (IsRootPage is false && itemVM.Item is StorageItemImageSource).TrueToVisible();
 
@@ -188,9 +170,6 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
 
             SaveArchiveDirectoryMenuItem.CommandParameter = itemVM;
             SaveArchiveDirectoryMenuItem.Visibility = (!IsRootPage && (itemVM.Type is Core.Models.StorageItemTypes.ArchiveFolder)).TrueToVisible();
-
-            AddSecondaryTile.Visibility = Visibility.Collapsed;
-            RemoveSecondaryTile.Visibility = Visibility.Collapsed;
 
             StorageItemDeleteMenuItem.Visibility = Visibility.Collapsed;
 
@@ -226,9 +205,6 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
 
             RemoveFromAccessListMenuItem.Visibility = Visibility.Collapsed;
 
-            AddSecondaryTile.Visibility = Visibility.Collapsed;
-            RemoveSecondaryTile.Visibility = Visibility.Collapsed;
-
             StorageItemDeleteMenuItem.Visibility = Visibility.Collapsed;
 
             OpenWithExplorerItem.CommandParameter = itemVM;
@@ -259,9 +235,6 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
 
             SaveArchiveDirectoryMenuItem.CommandParameter = null;
             SaveArchiveDirectoryMenuItem.Visibility = Visibility.Collapsed;
-
-            AddSecondaryTile.Visibility = Visibility.Collapsed;
-            RemoveSecondaryTile.Visibility = Visibility.Collapsed;
 
             StorageItemDeleteMenuItem.CommandParameter = itemVM;
             StorageItemDeleteMenuItem.Visibility = (type is Core.Models.StorageItemTypes.Folder 
@@ -295,11 +268,6 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
             : "Favorite_AddItem".Translate();
         ToggleFavoriteMenuItem.IsChecked = isFav;
         ToggleFavoriteMenuItem.CommandParameter = itemVM;
-
-        //FolderAndArchiveMenuSeparator1.Visibility = (
-        //    AddSecondaryTile.Visibility == Visibility.Visible
-        //    || RemoveSecondaryTile.Visibility == Visibility.Visible
-        //    ).TrueToVisible();
 
         FolderAndArchiveMenuSeparator2.Visibility = (
             OpenWithExplorerItem.Visibility == Visibility.Visible

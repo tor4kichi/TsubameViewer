@@ -2,8 +2,8 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Markup;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Markup;
 
 namespace TsubameViewer.Views.Behaviors
 {
@@ -36,7 +36,6 @@ namespace TsubameViewer.Views.Behaviors
             AssociatedObject.PointerReleased += AssociatedObject_PointerReleased;
 			
 			{
-				//Window.Current.CoreWindow.PointerWheelChanged += CoreWindow_PointerWheelChanged;
 			}
 			base.OnAttached();
         }
@@ -50,14 +49,14 @@ namespace TsubameViewer.Views.Behaviors
         }
 
         DateTime prevPressedTime;
-        void AssociatedObject_PointerReleased(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e)
+        void AssociatedObject_PointerReleased(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
 			prevPressedTime = DateTime.Now;
 			AssociatedObject.ReleasePointerCapture(e.Pointer);
 			e.Handled = true;
 		}
 
-        void AssociatedObject_PointerPressed(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e)
+        void AssociatedObject_PointerPressed(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
 			var point = e.GetCurrentPoint(AssociatedObject);			
             if (point.Properties.IsMiddleButtonPressed && DateTime.Now - prevPressedTime > TimeSpan.FromMilliseconds(50))

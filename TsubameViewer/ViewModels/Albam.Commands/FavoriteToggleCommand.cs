@@ -11,7 +11,7 @@ using TsubameViewer.Contracts.Notification;
 using TsubameViewer.Core.Models;
 using TsubameViewer.Core.Models.ImageViewer;
 using TsubameViewer.ViewModels.PageNavigation;
-using Windows.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media;
 #nullable enable
 namespace TsubameViewer.ViewModels.Albam.Commands;
 
