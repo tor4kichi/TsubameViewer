@@ -2049,6 +2049,7 @@ public sealed partial class AppShell : UserControl
                     shouldRegisterFolders = registerFoldersCheckBox.IsChecked is true;
                 }
 
+                var persistentlyRegisteredFolderPaths = new HashSet<string>(StringComparer.Ordinal);
                 if (shouldRegisterFolders)
                 {
                     foreach (var folder in foldersRequiringConfirmation)
@@ -2058,6 +2059,7 @@ public sealed partial class AppShell : UserControl
                         {
                             await _this._vm.SourceStorageItemsRepository.AddItemPersistantAsync(folder, SourceOriginConstants.DragAndDrop);
                         }
+                        persistentlyRegisteredFolderPaths.Add(folder.Path);
                     }
                 }
 
@@ -2065,6 +2067,12 @@ public sealed partial class AppShell : UserControl
 
                 foreach (var storageItem in dropItems)
                 {
+                    if (storageItem is StorageFolder folder && persistentlyRegisteredFolderPaths.Contains(folder.Path))
+                    {
+                        openStorageItem = storageItem;
+                        continue;
+                    }
+
                     token = await _this._vm.SourceStorageItemsRepository.AddFileTemporaryAsync(storageItem, SourceOriginConstants.DragAndDrop);
 
                     openStorageItem = storageItem;
@@ -2231,11 +2239,7 @@ public sealed partial class AppShell : UserControl
                 var messenger = Ioc.Default.GetRequiredService<IMessenger>();
                 messenger.SendShowTextNotificationMessage("MoveToFolder_Started_WithFolderName".Translate());
                 var storageItems = sourceItems.Select(x => x.Item.StorageItem).ToList();
-                foreach (var item in sourceItems)
-                {
-                    messenger.Send(new StorageItemNotFoundMessage(item.Path));
-                }
-                await _this.MoveItemsToAsync(hostFolder, storageItems, default);
+                if (!await _this.MoveItemsToAsync(hostFolder, storageItems, default)) { return; }
                 messenger.SendShowTextNotificationMessage(items.Count == 1 
                     ? "MoveToFolder_Completed_Single".Translate(((IStorageItemViewModel)items[0]).Name, hostFolder.Name)
                     : "MoveToFolder_Completed_Multi".Translate(items.Count, hostFolder.Name));
@@ -2251,28 +2255,21 @@ public sealed partial class AppShell : UserControl
         // TODO: インスタントな「元に戻す」UIの表示
     }
 
-    private async Task MoveItemsToAsync(Windows.Storage.StorageFolder targetFolder, IEnumerable<Windows.Storage.IStorageItem> items, CancellationToken ct)
+    private async Task<bool> MoveItemsToAsync(Windows.Storage.StorageFolder targetFolder, IEnumerable<Windows.Storage.IStorageItem> items, CancellationToken ct)
     {
+        var writeAccessHelper = Ioc.Default.GetRequiredService<StorageWriteAccessHelper>();
         foreach (var item in items)
         {
             Debug.WriteLine($"Move to {targetFolder.Path}: {item.Name}");
-            List<Windows.Storage.IStorageItem> failedItems = [];
-            if (item is Windows.Storage.StorageFile file)
-            {
-                try
-                {
-                    await file.MoveAsync(targetFolder, file.Name, Windows.Storage.NameCollisionOption.FailIfExists).AsTask(ct);
-                }
-                catch
-                {
-                    failedItems.Add(item);
-                }
-            }
-            else if (item is Windows.Storage.StorageFolder folder)
-            {
-                await MoveFolderToOhterFolderHelper.MoveAsync(folder, targetFolder, Windows.Storage.CreationCollisionOption.OpenIfExists, Windows.Storage.NameCollisionOption.FailIfExists, ct);
-            }
+            if (!await writeAccessHelper.MoveItemAsync(
+                item,
+                targetFolder,
+                Windows.Storage.CreationCollisionOption.OpenIfExists,
+                Windows.Storage.NameCollisionOption.FailIfExists,
+                ct)) { return false; }
         }
+
+        return true;
     }
 
     #endregion

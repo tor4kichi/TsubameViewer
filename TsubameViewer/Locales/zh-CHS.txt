@@ -198,7 +198,13 @@ ThumbnailImageCacheMode_Desc = “始终生成”会使用应用的图像解码�
 ThumbnailImageCacheMode.AlwaysGenerateCache = 始终生成
 ThumbnailImageCacheMode.OnlyGenerateCacheIfFsThumbnailImageAsIcon = 优先生成文件系统中的缩略图
 ThumbnailImageCacheMode.NeverGenerateCache = 不缓存
-SetToParentFolderThumbnailImage = 可以覆盖文件夹中的 cover.jpg 文件吗？旧的 cover.jpg 文件将被删除。
+SetToParentFolderThumbnailImage = 要覆盖此文件夹中的 cover.jpg 文件吗？
+StorageWriteAccessTitle = 需要写入权限
+StorageWriteAccessReadOnlyMessage = 此文件夹已注册为只读。要授予写入权限，请选择该文件夹并将其交给应用。
+StorageWriteAccessNotGrantedMessage = 应用没有此文件夹的写入权限。要授予权限，请选择该文件夹并将其交给应用。
+StorageWriteAccessSelectFolder = 选择文件夹
+StorageWriteAccessFolderMismatch = 所选文件夹与目标文件夹不一致，已取消操作。
+StorageWriteAccessRetryFailedMessage = 已选择文件夹，但无法获取写入权限。
 OpenImageViewer_Failed = 暂无内容可供显示。
 
 

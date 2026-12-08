@@ -198,7 +198,13 @@ ThumbnailImageCacheMode_Desc = “Always Generate” uses the app's image decode
 ThumbnailImageCacheMode.AlwaysGenerateCache = Always Generate
 ThumbnailImageCacheMode.OnlyGenerateCacheIfFsThumbnailImageAsIcon = Prioritize File System Thumbnails
 ThumbnailImageCacheMode.NeverGenerateCache = Do Not Cache
-SetToParentFolderThumbnailImage = Is it okay to overwrite the cover.jpg file in the folder? the old cover.jpg will be sent to the trash.
+SetToParentFolderThumbnailImage = Overwrite the cover.jpg file in this folder?
+StorageWriteAccessTitle = Write access required
+StorageWriteAccessReadOnlyMessage = This folder is registered as read-only. To grant write access, select the folder and provide it to the app.
+StorageWriteAccessNotGrantedMessage = The app does not have write access to this folder. To grant access, select the folder and provide it to the app.
+StorageWriteAccessSelectFolder = Select folder
+StorageWriteAccessFolderMismatch = The selected folder does not match the target folder. The operation was canceled.
+StorageWriteAccessRetryFailedMessage = The folder was selected, but write access could not be obtained.
 OpenImageViewer_Failed = No content is available to display.
 
 

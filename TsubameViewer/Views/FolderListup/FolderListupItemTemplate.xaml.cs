@@ -93,11 +93,7 @@ public sealed partial class FolderListupItemTemplate : ResourceDictionary
                 var messenger = Ioc.Default.GetRequiredService<IMessenger>();
                 var storageItems = items.Cast<IStorageItemViewModel>().Select(x => x.Item.StorageItem).ToList();
                 messenger.SendShowTextNotificationMessage("MoveToFolder_Started_WithFolderName".Translate());
-                foreach (var item in items.Cast<IStorageItemViewModel>())
-                {
-                    messenger.Send(new StorageItemNotFoundMessage(item.Path));
-                }
-                await _this.MoveItemsToAsync(hostFolder, storageItems, default);
+                if (!await _this.MoveItemsToAsync(hostFolder, storageItems, default)) { return; }
                 messenger.SendShowTextNotificationMessage(items.Count == 1
                     ? "MoveToFolder_Completed_Single".Translate(((IStorageItemViewModel)items[0]).Name, hostFolder.Name)
                     : "MoveToFolder_Completed_Multi".Translate(items.Count, hostFolder.Name));
@@ -113,28 +109,21 @@ public sealed partial class FolderListupItemTemplate : ResourceDictionary
         // TODO: インスタントな「元に戻す」UIの表示
     }
 
-    private async Task MoveItemsToAsync(Windows.Storage.StorageFolder targetFolder, IEnumerable<Windows.Storage.IStorageItem> items, CancellationToken ct)
+    private async Task<bool> MoveItemsToAsync(Windows.Storage.StorageFolder targetFolder, IEnumerable<Windows.Storage.IStorageItem> items, CancellationToken ct)
     {
+        var writeAccessHelper = Ioc.Default.GetRequiredService<StorageWriteAccessHelper>();
         foreach (var item in items)
         {
             Debug.WriteLine($"Move to {targetFolder.Path}: {item.Name}");
-            List<Windows.Storage.IStorageItem> failedItems = [];
-            if (item is Windows.Storage.StorageFile file)
-            {
-                try
-                {
-                    await file.MoveAsync(targetFolder, file.Name, Windows.Storage.NameCollisionOption.FailIfExists).AsTask(ct);                    
-                }
-                catch 
-                {
-                    failedItems.Add(item);
-                }
-            }
-            else if (item is Windows.Storage.StorageFolder folder)
-            {
-                await MoveFolderToOhterFolderHelper.MoveAsync(folder, targetFolder, Windows.Storage.CreationCollisionOption.OpenIfExists, Windows.Storage.NameCollisionOption.FailIfExists, ct);
-            }
+            if (!await writeAccessHelper.MoveItemAsync(
+                item,
+                targetFolder,
+                Windows.Storage.CreationCollisionOption.OpenIfExists,
+                Windows.Storage.NameCollisionOption.FailIfExists,
+                ct)) { return false; }
         }
+
+        return true;
     }
 
     private async void Grid_PointerEntered(object sender, PointerRoutedEventArgs e)

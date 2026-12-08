@@ -24,15 +24,18 @@ internal class SendToOtherFolderCommand : CommandBase
     readonly TokenToPathEntry _entry;
     readonly SourceStorageItemsRepository _sourceRepo;
     readonly IMessenger _messenger;
+    readonly StorageWriteAccessHelper _writeAccessHelper;
 
     public SendToOtherFolderCommand(
         TokenToPathEntry entry, 
         SourceStorageItemsRepository sourceRepo, 
-        IMessenger messenger)
+        IMessenger messenger,
+        StorageWriteAccessHelper writeAccessHelper)
     {
         _entry = entry;
         _sourceRepo = sourceRepo;
         _messenger = messenger;
+        _writeAccessHelper = writeAccessHelper;
     }
     public override bool CanExecute(object parameter)
     {
@@ -53,9 +56,9 @@ internal class SendToOtherFolderCommand : CommandBase
                 var toFolder = (StorageFolder)await _sourceRepo.GetSourceStorageItemAsync(_entry);
                 try
                 {
-                    await file.MoveAsync(toFolder, file.Name, NameCollisionOption.FailIfExists);
+                    if (!await _writeAccessHelper.MoveItemAsync(file, toFolder, CreationCollisionOption.OpenIfExists, NameCollisionOption.FailIfExists)) { return; }
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (!StorageWriteAccessHelper.IsWriteAccessDenied(ex))
                 {
                     Debug.WriteLine(ex.ToString());
                     // ダイアログで上書き確認
@@ -67,12 +70,12 @@ internal class SendToOtherFolderCommand : CommandBase
                             "Cancel".Translate()
                             )) { return; }
 
-                        await file.MoveAsync(toFolder, file.Name, NameCollisionOption.ReplaceExisting);
+                        if (!await _writeAccessHelper.MoveItemAsync(file, toFolder, CreationCollisionOption.OpenIfExists, NameCollisionOption.ReplaceExisting)) { return; }
                     }
                 }
                 Debug.WriteLine($"SendToOtherFolder {file.Name} move to {toFolder.Name}");
                 _messenger.Send(new SendToOtherFolderMessage(_entry, itemVM.Path));
-                _messenger.Send(new StroageItemMovedOrRenamedMessage(oldPath, file.Path));
+                _messenger.Send(new StroageItemMovedOrRenamedMessage(oldPath, System.IO.Path.Combine(toFolder.Path, file.Name)));
                 _messenger.SendShowTextNotificationMessage("SendToOtherFolder_MoveItem0to1".Translate(file.Name, toFolder.Name));
             }
             else if (itemVM.Item.StorageItem is StorageFolder folder)
@@ -83,9 +86,9 @@ internal class SendToOtherFolderCommand : CommandBase
 
                 try
                 {
-                    await MoveFolderToOhterFolderHelper.MoveAsync(folder, toFolder, CreationCollisionOption.OpenIfExists, NameCollisionOption.FailIfExists);
+                    if (!await _writeAccessHelper.MoveItemAsync(folder, toFolder, CreationCollisionOption.OpenIfExists, NameCollisionOption.FailIfExists)) { return; }
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (!StorageWriteAccessHelper.IsWriteAccessDenied(ex))
                 {
                     Debug.WriteLine(ex.ToString());
                     // ダイアログで上書き確認
@@ -97,12 +100,12 @@ internal class SendToOtherFolderCommand : CommandBase
                             "Cancel".Translate()
                             )) { return; }
 
-                        await MoveFolderToOhterFolderHelper.MoveAsync(folder, toFolder, CreationCollisionOption.OpenIfExists, NameCollisionOption.ReplaceExisting);
+                        if (!await _writeAccessHelper.MoveItemAsync(folder, toFolder, CreationCollisionOption.OpenIfExists, NameCollisionOption.ReplaceExisting)) { return; }
                     }
                 }
                 Debug.WriteLine($"SendToOtherFolder {folder.Name} move to {toFolder.Name}");
                 _messenger.Send(new SendToOtherFolderMessage(_entry, itemVM.Path));
-                _messenger.Send(new StroageItemMovedOrRenamedMessage(oldPath, folder.Path));
+                _messenger.Send(new StroageItemMovedOrRenamedMessage(oldPath, System.IO.Path.Combine(toFolder.Path, folder.Name)));
                 _messenger.SendShowTextNotificationMessage("SendToOtherFolder_MoveItem0to1".Translate(folder.Name, toFolder.Name));
             }
         }

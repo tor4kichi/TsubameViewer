@@ -14,6 +14,7 @@ using TsubameViewer.Core.Models.Albam;
 using TsubameViewer.Core.Models.FolderItemListing;
 using TsubameViewer.Core.Models.ImageViewer.ImageSource;
 using TsubameViewer.Core.Models.SourceFolders;
+using TsubameViewer.Helpers;
 using TsubameViewer.ViewModels;
 using TsubameViewer.ViewModels.Albam.Commands;
 using TsubameViewer.ViewModels.PageNavigation.Commands;
@@ -331,6 +332,7 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
             {
                 var messenger = Ioc.Default.GetRequiredService<IMessenger>();
                 var sourceFolderRegistrationRepository = Ioc.Default.GetRequiredService<SourceStorageItemsRepository>();
+                var writeAccessHelper = Ioc.Default.GetRequiredService<StorageWriteAccessHelper>();
                 SendOtherFolderMenuItem.Items.Clear();
                 var parentFolderPath = Path.GetDirectoryName(itemVM.Path);
                 foreach (SourceStorageItemsRepository.TokenToPathEntry item in sourceFolderRegistrationRepository.GetParsistantItemsFromCache().AsValueEnumerable().OrderBy(x => x.Order))
@@ -338,7 +340,7 @@ public sealed partial class StorageItemMenuFlyout : MenuFlyout
                     var menuItem = new MenuFlyoutItem()
                     {
                         Text = Path.GetFileName(item.Path),
-                        Command = new SendToOtherFolderCommand(item, sourceFolderRegistrationRepository, messenger),
+                        Command = new SendToOtherFolderCommand(item, sourceFolderRegistrationRepository, messenger, writeAccessHelper),
                         CommandParameter = itemVM,
                         IsEnabled = !parentFolderPath.Equals(item.Path, System.StringComparison.Ordinal),
                     };

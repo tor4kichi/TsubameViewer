@@ -179,7 +179,9 @@ public sealed class SourceStorageItemsRepository
 
         internal IEnumerable<TokenToPathEntry> GetAllTokenFromPath(string path)
         {
-            return _collection.Find(x => path.StartsWith(x.Path, StringComparison.Ordinal));
+            return _collection.Find(x => path.StartsWith(x.Path, StringComparison.Ordinal))
+                .OrderByDescending(x => x.TokenListType == TokenListType.FutureAccessList)
+                .ThenByDescending(x => x.Path.Length);
         }
 
         internal TokenToPathEntry? FindTokenToPathFromRoot(string path)
@@ -433,6 +435,31 @@ public sealed class SourceStorageItemsRepository
        )));
 
         return token;
+    }
+
+    public async Task<bool> ReplacePersistantItemAsync(IStorageItem storageItem)
+    {
+#if WINDOWS_UWP
+        var list = StorageApplicationPermissions.FutureAccessList;
+        foreach (var entry in list.Entries)
+        {
+            var item = await list.GetItemAsync(entry.Token, AccessCacheOptions.FastLocationsOnly);
+            if (!string.Equals(item.Path, storageItem.Path, StringComparison.OrdinalIgnoreCase)) { continue; }
+
+            list.AddOrReplace(entry.Token, storageItem, entry.Metadata);
+            _messenger.Send(new SourceStorageItemAddedMessage(new(
+                entry.Token,
+                storageItem,
+                entry.Metadata,
+                TokenListType.FutureAccessList
+            )));
+            return true;
+        }
+
+        return false;
+#else
+        throw new NotImplementedException();
+#endif
     }
 
     ConcurrentDictionary<string, IStorageItem> _cached = new ();

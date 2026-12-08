@@ -3,12 +3,14 @@ using CommunityToolkit.Mvvm.Messaging.Messages;
 using I18NPortable;
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using TsubameViewer.Contracts.Notification;
 using TsubameViewer.Contracts.Services;
 using TsubameViewer.Core.Models.FolderItemListing;
 using TsubameViewer.Core.Models.ImageViewer;
 using TsubameViewer.Core.Models.ImageViewer.ImageSource;
 using TsubameViewer.Core.Models.SourceFolders;
+using TsubameViewer.Helpers;
 using TsubameViewer.ViewModels.PageNavigation;
 using TsubameViewer.Views.Dialogs;
 using Windows.Storage;
@@ -31,6 +33,7 @@ public sealed class ChangeStorageItemThumbnailImageCommand : CommandBase
     private readonly IMessageDialogService _dialogService;
     readonly ThumbnailImageManager _thumbnailManager;
     private readonly SourceStorageItemsRepository _sourceStorageItemsRepository;
+    private readonly StorageWriteAccessHelper _writeAccessHelper;
     
     public bool IsArchiveThumbnailSetToFile { get; set; }
 
@@ -38,13 +41,15 @@ public sealed class ChangeStorageItemThumbnailImageCommand : CommandBase
         IMessenger messenger,
         IMessageDialogService dialogService,
         ThumbnailImageManager thumbnailManager,
-        SourceStorageItemsRepository sourceStorageItemsRepository
+        SourceStorageItemsRepository sourceStorageItemsRepository,
+        StorageWriteAccessHelper writeAccessHelper
         ) 
     {
         _messenger = messenger;
         _dialogService = dialogService;
         _thumbnailManager = thumbnailManager;
         _sourceStorageItemsRepository = sourceStorageItemsRepository;
+        _writeAccessHelper = writeAccessHelper;
     }
 
     public override bool CanExecute(object parameter)
@@ -67,43 +72,43 @@ public sealed class ChangeStorageItemThumbnailImageCommand : CommandBase
 
         if (parameter is IImageSource imageSource)
         {
+            var targetFolderPath = Path.GetDirectoryName(imageSource.Path)
+                ?? throw new InvalidOperationException($"The image path has no parent folder: {imageSource.Path}");
+            var folderStorageItem = await _sourceStorageItemsRepository.TryGetStorageItemFromPath(targetFolderPath);
+            if (folderStorageItem is not StorageFolder folder) { throw new InvalidOperationException(); }
+
+            StorageFile? existFile = null;
             try
             {
-                var folderStorageItem = await _sourceStorageItemsRepository.TryGetStorageItemFromPath(Path.GetDirectoryName(imageSource.Path));
-                if (folderStorageItem is not StorageFolder folder) { throw new InvalidOperationException(); }
-
-                StorageFile? existFile = null;
-                try
-                {
-                    existFile = await folder.GetFileAsync(ThumbnailImageManager.DefaultCoverImageFileName);
-                }
-                catch (FileNotFoundException) { }
-                if (existFile != null)
-                {
-                    if (await _dialogService.ShowMessageDialogAsync(
-                        "SetToParentFolderThumbnailImage".Translate(),
-                        "Overwrite".Translate(),
-                        "Cancel".Translate(),
-                        title:"SetThumbnailImage".Translate()) is false) { return; }
-                }
-
-                using (var imageStream = await _thumbnailManager.GetImageStreamAsync(imageSource))
-                {
-                    if (existFile != null)
-                    {
-                        await existFile.DeleteAsync(StorageDeleteOption.Default);
-                    }
-                    await _thumbnailManager.OverwriteParentFolderThumbnailImageAsync(imageSource, imageStream, folder);
-                }
-
-                _messenger.SendShowTextNotificationMessage("ThumbnailImageChanged".Translate());
-                _messenger.Send(new ThumbnailImageUpdateRequestMessage(Path.GetDirectoryName(imageSource.Path)));
+                existFile = await folder.GetFileAsync(ThumbnailImageManager.DefaultCoverImageFileName);
             }
-            catch
+            catch (FileNotFoundException) { }
+            if (existFile != null)
             {
-                //_messenger.SendShowTextNotificationMessage("ThumbnailImageChanged".Translate());
-                throw;
+                if (await _dialogService.ShowMessageDialogAsync(
+                    "SetToParentFolderThumbnailImage".Translate(),
+                    "Overwrite".Translate(),
+                    "Cancel".Translate(),
+                    title:"SetThumbnailImage".Translate()) is false) { return; }
             }
+
+            var isSaved = await _writeAccessHelper.RunWithAccessRetryAsync(
+                new[] { targetFolderPath },
+                () => SaveThumbnailAsync(imageSource, folder),
+                async grants => await SaveThumbnailAsync(imageSource, await grants.GetFolderAsync(targetFolderPath)));
+            if (!isSaved) { return; }
+
+            _messenger.SendShowTextNotificationMessage("ThumbnailImageChanged".Translate());
+            _messenger.Send(new ThumbnailImageUpdateRequestMessage(targetFolderPath));
         }
     }
+
+    private async Task SaveThumbnailAsync(IImageSource imageSource, StorageFolder folder)
+    {
+        using (var imageStream = await _thumbnailManager.GetImageStreamAsync(imageSource))
+        {
+            await _thumbnailManager.OverwriteParentFolderThumbnailImageAsync(imageSource, imageStream, folder);
+        }
+    }
+
 }

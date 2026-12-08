@@ -198,7 +198,13 @@ ThumbnailImageCacheMode_Desc = 「常に生成」はアプリの画像デコー�
 ThumbnailImageCacheMode.AlwaysGenerateCache = 常に生成
 ThumbnailImageCacheMode.OnlyGenerateCacheIfFsThumbnailImageAsIcon = ファイルシステムのサムネイル生成を優先
 ThumbnailImageCacheMode.NeverGenerateCache = キャッシュしない
-SetToParentFolderThumbnailImage = フォルダ内の cover.jpg を上書きしてもいいですか？ 古いcover.jpg はゴミ箱へ送られます
+SetToParentFolderThumbnailImage = フォルダ内の cover.jpg を上書きしますか？
+StorageWriteAccessTitle = 書き込み権限が必要です
+StorageWriteAccessReadOnlyMessage = このフォルダは読み取り専用として登録されています。書き込み権限を付与するにはフォルダを選択してアプリに渡してください。
+StorageWriteAccessNotGrantedMessage = このフォルダへの書き込み権限がありません。権限を取得するにはフォルダを選択してアプリに渡してください。
+StorageWriteAccessSelectFolder = フォルダ選択
+StorageWriteAccessFolderMismatch = 選択したフォルダが対象のフォルダと異なるため、操作を中止しました。
+StorageWriteAccessRetryFailedMessage = フォルダを選択しましたが、書き込み権限を取得できませんでした。
 OpenImageViewer_Failed = 表示可能なコンテンツがありません
 
 

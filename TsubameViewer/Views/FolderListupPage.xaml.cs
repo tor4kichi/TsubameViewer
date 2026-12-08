@@ -596,7 +596,7 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
         var items = pooledItems.ArraySegment;
         if (items.Count == 0 || !CanMoveItemsToFolder(hostFolder, items)) { return; }
 
-        await MoveItemsToAsync(hostFolder, items.Select(x => x.Item.StorageItem), default);
+        if (!await MoveItemsToAsync(hostFolder, items.Select(x => x.Item.StorageItem), default)) { return; }
         _messenger.SendShowTextNotificationMessage(items.Count == 1
             ? "MoveToFolder_Completed_Single".Translate((items[0]).Name, hostFolder.Name)
             : "MoveToFolder_Completed_Multi".Translate(items.Count, hostFolder.Name));
@@ -676,11 +676,7 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
                 var messenger = Ioc.Default.GetRequiredService<IMessenger>();
                 messenger.SendShowTextNotificationMessage("MoveToFolder_Started_WithFolderName".Translate());
                 var storageItems = sourceItems.Select(x => x.Item.StorageItem).ToList();
-                foreach (var item in items.Cast<IStorageItemViewModel>())
-                {
-                    messenger.Send(new StorageItemNotFoundMessage(item.Path));
-                }
-                await _this.MoveItemsToAsync(hostFolder, storageItems, default);
+                if (!await _this.MoveItemsToAsync(hostFolder, storageItems, default)) { return; }
                 messenger.SendShowTextNotificationMessage(items.Count == 1
                     ? "MoveToFolder_Completed_Single".Translate(((IStorageItemViewModel)items[0]).Name, hostFolder.Name)
                     : "MoveToFolder_Completed_Multi".Translate(items.Count, hostFolder.Name));
@@ -695,28 +691,21 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
     }
 
 
-    private async Task MoveItemsToAsync(Windows.Storage.StorageFolder targetFolder, IEnumerable<Windows.Storage.IStorageItem> items, CancellationToken ct)
+    private async Task<bool> MoveItemsToAsync(Windows.Storage.StorageFolder targetFolder, IEnumerable<Windows.Storage.IStorageItem> items, CancellationToken ct)
     {
+        var writeAccessHelper = Ioc.Default.GetRequiredService<StorageWriteAccessHelper>();
         foreach (var item in items)
         {
             Debug.WriteLine($"Move to {targetFolder.Path}: {item.Name}");
-            List<Windows.Storage.IStorageItem> failedItems = [];
-            if (item is Windows.Storage.StorageFile file)
-            {
-                try
-                {
-                    await file.MoveAsync(targetFolder, file.Name, Windows.Storage.NameCollisionOption.FailIfExists).AsTask(ct);
-                }
-                catch
-                {
-                    failedItems.Add(item);
-                }
-            }
-            else if (item is Windows.Storage.StorageFolder folder)
-            {
-                await MoveFolderToOhterFolderHelper.MoveAsync(folder, targetFolder, Windows.Storage.CreationCollisionOption.OpenIfExists, Windows.Storage.NameCollisionOption.FailIfExists, ct);
-            }
+            if (!await writeAccessHelper.MoveItemAsync(
+                item,
+                targetFolder,
+                Windows.Storage.CreationCollisionOption.OpenIfExists,
+                Windows.Storage.NameCollisionOption.FailIfExists,
+                ct)) { return false; }
         }
+
+        return true;
     }
 
     #endregion
@@ -823,8 +812,19 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
 
                 try
                 {
-                    var newfodler = await folder.CreateFolderAsync(CreateFolderDialogTextBox.Text, CreationCollisionOption.FailIfExists);
-                    var itemVM = _vm.ToStorageItemVM(newfodler);                    
+                    StorageFolder? newFolder = null;
+                    var writeAccessHelper = Ioc.Default.GetRequiredService<StorageWriteAccessHelper>();
+                    var isCreated = await writeAccessHelper.RunWithAccessRetryAsync(
+                        new[] { folder.Path },
+                        async () => newFolder = await folder.CreateFolderAsync(name, CreationCollisionOption.FailIfExists),
+                        async grants =>
+                        {
+                            var writableFolder = await grants.GetFolderAsync(folder.Path);
+                            newFolder = await writableFolder.CreateFolderAsync(name, CreationCollisionOption.FailIfExists);
+                        });
+                    if (!isCreated) { return; }
+                    if (newFolder == null) { throw new InvalidOperationException("The folder was not created."); }
+                    var itemVM = _vm.ToStorageItemVM(newFolder);
                     _vm.FileItemsView.Insert(0, itemVM);
                     return;
                 }

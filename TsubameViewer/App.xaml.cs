@@ -30,6 +30,7 @@ using TsubameViewer.Core.Models.Maintenance;
 using TsubameViewer.Core.Models.Migrate;
 using TsubameViewer.Core.Models.Navigation;
 using TsubameViewer.Core.Models.SourceFolders;
+using TsubameViewer.Helpers;
 using TsubameViewer.Services;
 using TsubameViewer.Services.Navigation;
 using TsubameViewer.ViewModels;
@@ -249,6 +250,7 @@ sealed partial class App : Application
 
         // Services
         container.Register<IMessageDialogService, MessageDialogService>();
+        container.Register<StorageWriteAccessHelper>(reuse: Reuse.Singleton);
         container.Register<IFileControlDialogService, FileControlDialogService>();
         container.Register<IAlbamDialogService, AlbamDialogService>();
         container.Register<IStorageItemDeleteConfirmation, StorageItemDeleteConfirmDialog>();

@@ -14,6 +14,7 @@ using TsubameViewer.Core.Models.ImageViewer;
 using TsubameViewer.Core.Models.ImageViewer.ImageSource;
 using TsubameViewer.Core.Models.Maintenance;
 using TsubameViewer.Core.Models.SourceFolders;
+using TsubameViewer.Helpers;
 using Windows.Storage;
 using Windows.System;
 using Windows.UI.Core;
@@ -26,14 +27,17 @@ public sealed class FileDeleteCommand : ImageSourceCommandBase
 {
     readonly IMessenger _messenger;
     readonly IFileControlDialogService _fileControlDialogService;
+    readonly StorageWriteAccessHelper _writeAccessHelper;
 
     public FileDeleteCommand(
         IMessenger messenger,
-        IFileControlDialogService fileControlDialogService
+        IFileControlDialogService fileControlDialogService,
+        StorageWriteAccessHelper writeAccessHelper
         )
     {
         _messenger = messenger;
-        _fileControlDialogService = fileControlDialogService;        
+        _fileControlDialogService = fileControlDialogService;
+        _writeAccessHelper = writeAccessHelper;
     }
 
     protected override bool CanExecute(IImageSource imageSource)
@@ -57,7 +61,7 @@ public sealed class FileDeleteCommand : ImageSourceCommandBase
             {
                 try
                 {
-                    await item.DeleteAsync(isDeletePermanent ? StorageDeleteOption.PermanentDelete : StorageDeleteOption.Default);
+                    if (!await DeleteItemAsync(item, isDeletePermanent)) { return; }
                     _messenger.Send(new StorageItemNotFoundMessage(item.Path));
                     _messenger.Send(new StroageItemAccessRemovedMessage(item.Path));                    
                 }
@@ -97,9 +101,10 @@ public sealed class FileDeleteCommand : ImageSourceCommandBase
             {
                 try
                 {
-                    await Task.WhenAll(imageSources.Select(x => x.StorageItem.DeleteAsync(isDeletePermanent ? StorageDeleteOption.PermanentDelete : StorageDeleteOption.Default).AsTask()));
                     foreach (var deleted in fixedImages)
                     {
+                        if (deleted.StorageItem is not IStorageItem storageItem) { continue; }
+                        if (!await DeleteItemAsync(storageItem, isDeletePermanent)) { return; }
                         _messenger.Send(new StorageItemNotFoundMessage(deleted.Path));
                         _messenger.Send(new StroageItemAccessRemovedMessage(deleted.Path));
                     }
@@ -121,5 +126,19 @@ public sealed class FileDeleteCommand : ImageSourceCommandBase
                 }
             }
         }
+    }
+
+    private Task<bool> DeleteItemAsync(IStorageItem item, bool isDeletePermanent)
+    {
+        var option = isDeletePermanent ? StorageDeleteOption.PermanentDelete : StorageDeleteOption.Default;
+        var containingFolderPath = Path.GetDirectoryName(item.Path) ?? item.Path;
+        return _writeAccessHelper.RunWithAccessRetryAsync(
+            new[] { containingFolderPath },
+            () => item.DeleteAsync(option).AsTask(),
+            async grants =>
+            {
+                var writableItem = await grants.GetItemAsync(item.Path);
+                await writableItem.DeleteAsync(option).AsTask();
+            });
     }
 }

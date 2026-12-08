@@ -198,7 +198,13 @@ ThumbnailImageCacheMode_Desc = L'option « Toujours générer » utilise le déc
 ThumbnailImageCacheMode.AlwaysGenerateCache = Générer en permanence
 ThumbnailImageCacheMode.OnlyGenerateCacheIfFsThumbnailImageAsIcon = Privilégier les vignettes du système de fichiers
 ThumbnailImageCacheMode.NeverGenerateCache = Ne pas mettre en cache
-SetToParentFolderThumbnailImage = Est-il possible d'écraser le fichier cover.jpg dans le dossier ? l'ancien fichier cover.jpg sera supprimé.
+SetToParentFolderThumbnailImage = Écraser le fichier cover.jpg dans ce dossier ?
+StorageWriteAccessTitle = Autorisation d'écriture requise
+StorageWriteAccessReadOnlyMessage = Ce dossier est enregistré en lecture seule. Pour accorder l'accès en écriture, sélectionnez le dossier et transmettez-le à l'application.
+StorageWriteAccessNotGrantedMessage = L'application ne dispose pas d'un accès en écriture à ce dossier. Pour l'accorder, sélectionnez le dossier et transmettez-le à l'application.
+StorageWriteAccessSelectFolder = Sélectionner un dossier
+StorageWriteAccessFolderMismatch = Le dossier sélectionné ne correspond pas au dossier cible. L'opération a été annulée.
+StorageWriteAccessRetryFailedMessage = Le dossier a été sélectionné, mais l'accès en écriture n'a pas pu être obtenu.
 OpenImageViewer_Failed = Aucun contenu n'est disponible pour affichage.
 
 
