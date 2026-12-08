@@ -28,7 +28,7 @@ namespace CommunityToolkit.WinUI
 
         private readonly ObservableCollection<SortDescription> _sortDescriptions;
 
-        private readonly Dictionary<string, PropertyInfo> _sortProperties;
+        private readonly Dictionary<Type, Dictionary<string, PropertyInfo>> _sortProperties;
 
         private readonly bool _liveShapingEnabled;
 
@@ -60,7 +60,7 @@ namespace CommunityToolkit.WinUI
             _view = new List<object>();
             _sortDescriptions = new ObservableCollection<SortDescription>();
             _sortDescriptions.CollectionChanged += SortDescriptions_CollectionChanged;
-            _sortProperties = new Dictionary<string, PropertyInfo>();
+            _sortProperties = new Dictionary<Type, Dictionary<string, PropertyInfo>>();
             Source = source;
         }
 
@@ -420,18 +420,6 @@ namespace CommunityToolkit.WinUI
         /// <returns>Comparison value</returns>
         int IComparer<object>.Compare(object x, object y)
         {
-            if (!_sortProperties.Any())
-            {
-                var type = x.GetType();
-                foreach (var sd in _sortDescriptions)
-                {
-                    if (!string.IsNullOrEmpty(sd.PropertyName))
-                    {
-                        _sortProperties[sd.PropertyName] = type.GetProperty(sd.PropertyName);
-                    }
-                }
-            }
-
             foreach (var sd in _sortDescriptions)
             {
                 object cx, cy;
@@ -443,10 +431,11 @@ namespace CommunityToolkit.WinUI
                 }
                 else
                 {
-                    var pi = _sortProperties[sd.PropertyName];
+                    var xProperty = GetSortProperty(x.GetType(), sd.PropertyName);
+                    var yProperty = GetSortProperty(y.GetType(), sd.PropertyName);
 
-                    cx = pi.GetValue(x);
-                    cy = pi.GetValue(y);
+                    cx = xProperty.GetValue(x);
+                    cy = yProperty.GetValue(y);
                 }
 
                 var cmp = sd.Comparer.Compare(cx, cy);
@@ -458,6 +447,23 @@ namespace CommunityToolkit.WinUI
             }
 
             return 0;
+        }
+
+        private PropertyInfo GetSortProperty(Type type, string propertyName)
+        {
+            if (!_sortProperties.TryGetValue(type, out var properties))
+            {
+                properties = new Dictionary<string, PropertyInfo>();
+                _sortProperties[type] = properties;
+            }
+
+            if (!properties.TryGetValue(propertyName, out var property))
+            {
+                property = type.GetProperty(propertyName);
+                properties[propertyName] = property;
+            }
+
+            return property;
         }
 
         /// <summary>
