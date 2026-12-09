@@ -153,17 +153,36 @@ public class FFmpegFrameGrabberFrameExtracter : IFrameExtracter, IDisposable
     public string CodecName => _frameGrabber.CurrentVideoStream.CodecName;
     public ImageSource Source => _source.Source;
     private CanvasVirtualImageSource _source;
-    public static async Task<FFmpegFrameGrabberFrameExtracter> CreateAsync(StorageFile movieFile, int decodeHeight)
+    public static async Task<FFmpegFrameGrabberFrameExtracter> CreateAsync(StorageFile movieFile, int decodeHeight, CancellationToken ct = default)
     {
-        var stream = await movieFile.OpenReadAsync();
-        var fg = await FrameGrabber.CreateFromStreamAsync(stream);
-        
-        return new FFmpegFrameGrabberFrameExtracter(stream, fg, decodeHeight);
+        var stream = await movieFile.OpenReadAsync().AsTask(ct);
+        try
+        {
+            var fg = await FrameGrabber.CreateFromStreamAsync(stream).AsTask();
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                return new FFmpegFrameGrabberFrameExtracter(stream, fg, decodeHeight);
+            }
+            catch
+            {
+                fg.Dispose();
+                throw;
+            }
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
     }
 
     private readonly IRandomAccessStreamWithContentType _movieStream;
     private readonly FrameGrabber _frameGrabber;
     private readonly int _decodeHeight;
+    private readonly object _disposeLock = new();
+    private int _activeOperations;
+    private bool _disposeRequested;
 
     public FFmpegFrameGrabberFrameExtracter(IRandomAccessStreamWithContentType movieStream, FrameGrabber frameGrabber, int decodeHeight)
     {
@@ -177,26 +196,79 @@ public class FFmpegFrameGrabberFrameExtracter : IFrameExtracter, IDisposable
                 96);
     }
 
-    bool _isDisposed;
     public void Dispose()
     {
-        if (_isDisposed) { return; }
-        _isDisposed = true;
+        lock (_disposeLock)
+        {
+            if (_disposeRequested) { return; }
+            _disposeRequested = true;
+            if (_activeOperations != 0) { return; }
+        }
+
+        DisposeResources();
+    }
+
+    void DisposeResources()
+    {
         _frameGrabber.Dispose();
         _movieStream.Dispose();
         _canvasBitmap?.Dispose();
+    }
+
+    void BeginOperation()
+    {
+        lock (_disposeLock)
+        {
+            if (_disposeRequested)
+            {
+                throw new ObjectDisposedException(nameof(FFmpegFrameGrabberFrameExtracter));
+            }
+            _activeOperations++;
+        }
+    }
+
+    void EndOperation()
+    {
+        bool disposeResources = false;
+        lock (_disposeLock)
+        {
+            _activeOperations--;
+            if (_disposeRequested && _activeOperations == 0)
+            {
+                disposeResources = true;
+            }
+        }
+
+        if (disposeResources)
+        {
+            DisposeResources();
+        }
     }
 
     public async Task<bool> CanExtractFrameAsync(TimeSpan timeout, CancellationToken ct)
     {
         try
         {
-            using (var cts = new CancellationTokenSource(timeout))
+            using (var timeoutCts = new CancellationTokenSource(timeout))
             {
-                using var frame = await _frameGrabber.ExtractVideoFrameAsync(TimeSpan.FromSeconds(1), true).AsTask(cts.Token);                
+                using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(timeoutCts.Token, ct);
+                BeginOperation();
+                try
+                {
+                    using var frame = await _frameGrabber.ExtractVideoFrameAsync(TimeSpan.FromSeconds(1), true).AsTask();
+                    linkedCts.Token.ThrowIfCancellationRequested();
+                }
+                finally
+                {
+                    EndOperation();
+                }
             }
 
             return true;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (OperationCanceledException)
         {
@@ -206,75 +278,86 @@ public class FFmpegFrameGrabberFrameExtracter : IFrameExtracter, IDisposable
     CanvasBitmap? _canvasBitmap;
     TimeSpan? _lastFrameTime;
     public async Task<Size> RenderFrameToSourceAsync(TimeSpan time, CancellationToken ct)
-    {     
-        if (_source.Device.IsDeviceLost())
+    {
+        BeginOperation();
+        try
         {
-            _source.Recreate(CanvasDevice.GetSharedDevice());
-            _canvasBitmap?.Dispose();
-            _canvasBitmap = null;
-            _lastFrameTime = null;
-        }
+            // FFmpegInteropX cancellation can outlive native decoding, so await decoding before releasing its resources.
+            if (_source.Device.IsDeviceLost())
+            {
+                _source.Recreate(CanvasDevice.GetSharedDevice());
+                _canvasBitmap?.Dispose();
+                _canvasBitmap = null;
+                _lastFrameTime = null;
+            }
 
-        if (_lastFrameTime == time)
-        {
+            if (_lastFrameTime == time)
+            {
+                return _source.Size;
+            }
+            _lastFrameTime = null;
+
+            if (_canvasBitmap == null)
+            {
+                using (var sample = await _frameGrabber.ExtractVideoFrameAsync(time).AsTask())
+                {
+                    ct.ThrowIfCancellationRequested();
+                    float imageWidth;
+                    float imageHeight;
+                    float videoWidth = sample.DisplayWidth; // = DAR(Display Aspect Ratio) frame.PixelWidth = PAR (Pixel Aspect Ratio)
+                    float videoHeight = sample.DisplayHeight;
+                    if (videoWidth > videoHeight)
+                    {
+                        // 横長
+                        imageWidth = _decodeHeight;
+                        imageHeight = (float)Math.Ceiling(videoHeight * (imageWidth / videoWidth));
+                    }
+                    else
+                    {
+                        // 縦長
+                        imageHeight = _decodeHeight;
+                        imageWidth = (float)Math.Ceiling(videoWidth * (imageHeight / videoHeight));
+                    }
+
+                    _frameGrabber.DecodePixelWidth = (int)imageWidth;
+                    _frameGrabber.DecodePixelHeight = (int)imageHeight;
+
+                    _source.Resize(imageWidth, imageHeight);
+                }
+            }
+
+            using var frame = await _frameGrabber.ExtractVideoFrameAsync(time, true, (int)Math.Round(_frameGrabber.CurrentVideoStream.FramesPerSecond) * 1).AsTask();
+            ct.ThrowIfCancellationRequested();
+            if (_canvasBitmap == null)
+            {
+                _canvasBitmap = CanvasBitmap.CreateFromBytes(
+                    _source,
+                    frame.PixelData,
+                    (int)_frameGrabber.DecodePixelWidth,
+                    (int)_frameGrabber.DecodePixelHeight,
+                    DirectXPixelFormat.B8G8R8A8UIntNormalized,
+                    96);
+            }
+            else
+            {
+                _canvasBitmap.SetPixelBytes(frame.PixelData);
+            }
+
+            // Note: ここでキャンセル対応しないと表示反映されずグレーアウトするケースが頻発する
+            ct.ThrowIfCancellationRequested();
+            using (var ds = _source.CreateDrawingSession(Colors.Transparent, _source.Size.ToRect()))
+            {
+                ds.Transform = Matrix3x2.CreateScale((float)(_source.Size.Width / _canvasBitmap.Size.Width));
+                ds.DrawImage(_canvasBitmap);
+            }
+
+            _lastFrameTime = time;
             return _source.Size;
         }
-        _lastFrameTime = null;
-
-        if (_canvasBitmap == null)
-        {            
-            using (var sample = await _frameGrabber.ExtractVideoFrameAsync(time).AsTask(ct))
-            {
-                float imageWidth;
-                float imageHeight;
-                float videoWidth = sample.DisplayWidth; // = DAR(Display Aspect Ratio) frame.PixelWidth = PAR (Pixel Aspect Ratio)
-                float videoHeight = sample.DisplayHeight;
-                if (videoWidth > videoHeight)
-                {
-                    // 横長
-                    imageWidth = _decodeHeight;
-                    imageHeight = (float)Math.Ceiling(videoHeight * (imageWidth / videoWidth));
-                }
-                else
-                {
-                    // 縦長
-                    imageHeight = _decodeHeight;
-                    imageWidth = (float)Math.Ceiling(videoWidth * (imageHeight / videoHeight));
-                }
-
-                _frameGrabber.DecodePixelWidth = (int)imageWidth;
-                _frameGrabber.DecodePixelHeight = (int)imageHeight;
-
-                _source.Resize(imageWidth, imageHeight);
-            }
-        }
-
-        using var frame = await _frameGrabber.ExtractVideoFrameAsync(time, true, (int)Math.Round(_frameGrabber.CurrentVideoStream.FramesPerSecond) * 1).AsTask(ct);
-        if (_canvasBitmap == null)
-        {            
-            _canvasBitmap = CanvasBitmap.CreateFromBytes(
-                _source,
-                frame.PixelData,
-                (int)_frameGrabber.DecodePixelWidth,
-                (int)_frameGrabber.DecodePixelHeight,
-                DirectXPixelFormat.B8G8R8A8UIntNormalized,
-                96);
-        }
-        else
-        {            
-            _canvasBitmap.SetPixelBytes(frame.PixelData);
-        }
-
-        // Note: ここでキャンセル対応しないと表示反映されずグレーアウトするケースが頻発する
-        ct.ThrowIfCancellationRequested();
-        using (var ds = _source.CreateDrawingSession(Colors.Transparent, _source.Size.ToRect()))
+        finally
         {
-            ds.Transform = Matrix3x2.CreateScale((float)(_source.Size.Width / _canvasBitmap.Size.Width));
-            ds.DrawImage(_canvasBitmap);
+            EndOperation();
         }
-
-        _lastFrameTime = time;
-        return _source.Size;
     }
 }
 
@@ -286,11 +369,12 @@ public class MediaCompositionFrameExtracter : IFrameExtracter, IDisposable
     private BitmapImage _imageSource;
     public double ImageWidth => _imageSource.DecodePixelWidth;
     public double ImageHeight => _imageSource.DecodePixelHeight;
-    public static async Task<MediaCompositionFrameExtracter> CreateAsync(StorageFile movieFile, int decodeHeight)
+    public static async Task<MediaCompositionFrameExtracter> CreateAsync(StorageFile movieFile, int decodeHeight, CancellationToken ct = default)
     {
         var mc = new MediaComposition();
-        var clip = await MediaClip.CreateFromFileAsync(movieFile);        
-        mc.Clips.Add(clip);        
+        var clip = await MediaClip.CreateFromFileAsync(movieFile).AsTask(ct);
+        ct.ThrowIfCancellationRequested();
+        mc.Clips.Add(clip);
         return new MediaCompositionFrameExtracter(mc, clip, decodeHeight);
     }
 
@@ -330,12 +414,17 @@ public class MediaCompositionFrameExtracter : IFrameExtracter, IDisposable
     {
         try
         {
-            using (var cts = new CancellationTokenSource(timeout))
+            using (var timeoutCts = new CancellationTokenSource(timeout))
             {
-                using var frame = await _mc.GetThumbnailAsync(TimeSpan.FromSeconds(1), 0, _decodeHeight, VideoFramePrecision.NearestFrame);
+                using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(timeoutCts.Token, ct);
+                using var frame = await _mc.GetThumbnailAsync(TimeSpan.FromSeconds(1), 0, _decodeHeight, VideoFramePrecision.NearestFrame).AsTask(linkedCts.Token);
             }
 
             return true;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (OperationCanceledException)
         {
@@ -344,7 +433,7 @@ public class MediaCompositionFrameExtracter : IFrameExtracter, IDisposable
     }
     public async Task<Size> RenderFrameToSourceAsync(TimeSpan time, CancellationToken ct)
     {
-        using var frame = await _mc.GetThumbnailAsync(time, _decodeWidth, _decodeHeight, VideoFramePrecision.NearestKeyFrame);
+        using var frame = await _mc.GetThumbnailAsync(time, _decodeWidth, _decodeHeight, VideoFramePrecision.NearestKeyFrame).AsTask(ct);
         await _imageSource.SetSourceAsync(frame).AsTask(ct);
         return new(_imageSource.PixelWidth, _imageSource.PixelHeight);
     }
@@ -483,6 +572,8 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
     DirectConnectedAnimationConfiguration _animConfig = new();
     protected override void OnNavigatingFrom(NavigatingCancelEventArgs e)
     {
+        CancelMediaLoad();
+
         if (_playPauseToggleAnimationCts != null)
         {
             _playPauseToggleAnimationCts.Cancel();
@@ -551,6 +642,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
     void MovieViewerPage_Unloaded(object sender, RoutedEventArgs e)
     {
+        CancelMediaLoad();
         _chapterGeneration++;
         ClearChapters();
         _mediaPlayer.CommandManager.IsEnabled = false;
@@ -618,6 +710,19 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
     }
 
     IDisposable? _playbackResources;
+    CancellationTokenSource? _mediaLoadCts;
+
+    void CancelMediaLoad()
+    {
+        var cts = _mediaLoadCts;
+        _mediaLoadCts = null;
+        if (cts != null)
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+    }
+
     void MovieViewerPage_Loaded(object sender, RoutedEventArgs e)
     {
         var uiSettings = new UISettings();
@@ -704,12 +809,23 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
             .SubscribeAwait((this, bookmarkRp, _mouseCursorAutoHideTimer), static async (x, state, ct) =>
             {
                 var (s, bookmarkRp, mouseHideTimer) = state;
+                s.CancelMediaLoad();
+                var mediaLoadCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                s._mediaLoadCts = mediaLoadCts;
+                var loadCt = mediaLoadCts.Token;
+                if (loadCt.IsCancellationRequested)
+                {
+                    s.CancelMediaLoad();
+                    return;
+                }
                 var chapterGeneration = ++s._chapterGeneration;
                 s.ClearChapters();
                 s._frameGrabber = null;
                 s._seekbarFrameReady = false;
                 s._seekbarFrameRequests.OnNext(null);
+                var isFirstPlay = s._playbackResources == null;
                 s._playbackResources?.Dispose();
+                s._playbackResources = null;
                 s.PlayerContainer.Opacity = 0.0001;
                 var isLastPlaying = s.PlayerState == MediaPlaybackState.Playing;
                 var lastPlayPosition = s.VideoPosition;
@@ -719,10 +835,12 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 s.MovieSeekbarTooltipImage.Source = null;
                 s.MovieSeekbarTooltipImage.Visibility = Visibility.Collapsed;
                 s.MovieSeekbarTooltipNotSupported.Visibility = Visibility.Collapsed;
-                if (x == null) { return; }
+                if (x == null)
+                {
+                    s.CancelMediaLoad();
+                    return;
+                }
 
-                bool isFirstPlay = s._playbackResources == null;
-                
                 CompositeDisposable db = new();
                 IReadOnlyList<MovieChapter> chapters = Array.Empty<MovieChapter>();
                 try
@@ -733,52 +851,94 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                     {
                         if (firstTryFFmpeg)
                         {
-                            chapters = await s.OpenMediaWithFFmpegAsync(x, db, ct);
+                            chapters = await s.OpenMediaWithFFmpegAsync(x, db, loadCt);
                             s.NowPlayingWithFFmpegMediaSource = true;
                         }
                         else
                         {
-                            await s.OpenMediaWithDefaultAsync(x, db, ct);
+                            await s.OpenMediaWithDefaultAsync(x, db, loadCt);
                             s.NowPlayingWithFFmpegMediaSource = false;
                         }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
                     }
                     catch
                     {
                         db.Dispose();
                         db = new CompositeDisposable();
+                        loadCt.ThrowIfCancellationRequested();
                         if (firstTryFFmpeg)
                         {
-                            await s.OpenMediaWithDefaultAsync(x, db, ct);
+                            await s.OpenMediaWithDefaultAsync(x, db, loadCt);
                             s.NowPlayingWithFFmpegMediaSource = false;
                         }
                         else
                         {
-                            chapters = await s.OpenMediaWithFFmpegAsync(x, db, ct);
+                            chapters = await s.OpenMediaWithFFmpegAsync(x, db, loadCt);
                             s.NowPlayingWithFFmpegMediaSource = true;
                         }
                     }                    
                 }
-                catch
+                catch (OperationCanceledException) when (loadCt.IsCancellationRequested)
                 {
                     db.Dispose();
-                    throw;
+                    if (ReferenceEquals(s._mediaLoadCts, mediaLoadCts))
+                    {
+                        s._mediaLoadCts = null;
+                        mediaLoadCts.Dispose();
+                    }
+                    return;
+                }
+                catch (OperationCanceledException)
+                {
+                    db.Dispose();
+                    if (ReferenceEquals(s._mediaLoadCts, mediaLoadCts))
+                    {
+                        s._mediaLoadCts = null;
+                        mediaLoadCts.Dispose();
+                    }
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    db.Dispose();
+                    if (ReferenceEquals(s._mediaLoadCts, mediaLoadCts))
+                    {
+                        s._mediaLoadCts = null;
+                        mediaLoadCts.Dispose();
+                    }
+                    Debug.WriteLine($"Movie media initialization failed: {ex}");
+                    s._messenger.SendShowTextNotificationMessage(ex.Message);
+                    return;
                 }
 
                 if (!s.NowPlayingWithFFmpegMediaSource)
                 {
                     try
                     {
-                        chapters = await s.ReadChaptersAsync(x, ct);
+                        chapters = await s.ReadChaptersAsync(x, loadCt);
                     }
                     catch (OperationCanceledException)
                     {
                         db.Dispose();
-                        throw;
+                        if (ReferenceEquals(s._mediaLoadCts, mediaLoadCts))
+                        {
+                            s._mediaLoadCts = null;
+                            mediaLoadCts.Dispose();
+                        }
+                        return;
                     }
                 }
-                if (ct.IsCancellationRequested || chapterGeneration != s._chapterGeneration)
+                if (loadCt.IsCancellationRequested || chapterGeneration != s._chapterGeneration)
                 {
                     db.Dispose();
+                    if (ReferenceEquals(s._mediaLoadCts, mediaLoadCts))
+                    {
+                        s._mediaLoadCts = null;
+                        mediaLoadCts.Dispose();
+                    }
                     return;
                 }
                 s._sourceChapters = chapters;
@@ -789,19 +949,20 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 try
                 {
                     s._vm.PageSettings.VideoFrameThumbnailSize = 240;
-                    var ffmepgExt = await FFmpegFrameGrabberFrameExtracter.CreateAsync(x, s._vm.PageSettings.VideoFrameThumbnailSize);
+                    var ffmepgExt = await FFmpegFrameGrabberFrameExtracter.CreateAsync(x, s._vm.PageSettings.VideoFrameThumbnailSize, loadCt);
+                    db.Add(ffmepgExt);
                     codecName = ffmepgExt.CodecName;
                     var status = s._thumbanilManager.GetThumbanilGenerationStatusIfProgressAsFailed(ffmepgExt.CodecName, out nowFailed);
                     Debug.WriteLine($"ThumbnailGenerationStatus: {status }");
                     if (status == ThumbnailGenerationStatus.Checked_FFmpeg)
                     {
                         s._frameGrabber = ffmepgExt;
-                        db.Add(ffmepgExt);                        
                     }
                     else if (status == ThumbnailGenerationStatus.Checked_MediaComposition)
                     {
                         ffmepgExt.Dispose();
-                        var mcExt = await MediaCompositionFrameExtracter.CreateAsync(x, s._vm.PageSettings.VideoFrameThumbnailSize);
+                        var mcExt = await MediaCompositionFrameExtracter.CreateAsync(x, s._vm.PageSettings.VideoFrameThumbnailSize, loadCt);
+                        loadCt.ThrowIfCancellationRequested();
                         s._frameGrabber = mcExt;
                         db.Add(mcExt);
                         s.NotSupportedCodec_OnceClear_MenuItem.Visibility = Visibility.Visible;
@@ -809,23 +970,23 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                     else
                     {
                         s._thumbanilManager.SetThumbnailGenerationProgress(ffmepgExt.CodecName);
-                        if (await ffmepgExt.CanExtractFrameAsync(TimeSpan.FromSeconds(1), ct))
+                        if (await ffmepgExt.CanExtractFrameAsync(TimeSpan.FromSeconds(1), loadCt))
                         {
                             s._thumbanilManager.SetThumbnailGenerationCheckedFFmpeg(ffmepgExt.CodecName);
                             s._frameGrabber = ffmepgExt;
-                            db.Add(ffmepgExt);                              
                             Debug.WriteLine("ThumbGeneration use FFmpegFrameGrabber");
                         }
                         else
                         {
                             ffmepgExt.Dispose();
-                            var mcExt = await MediaCompositionFrameExtracter.CreateAsync(x, s._vm.PageSettings.VideoFrameThumbnailSize);
-                            if (await mcExt.CanExtractFrameAsync(TimeSpan.FromSeconds(3), ct))
+                            var mcExt = await MediaCompositionFrameExtracter.CreateAsync(x, s._vm.PageSettings.VideoFrameThumbnailSize, loadCt);
+                            db.Add(mcExt);
+                            if (await mcExt.CanExtractFrameAsync(TimeSpan.FromSeconds(3), loadCt))
                             {
+                                loadCt.ThrowIfCancellationRequested();
                                 Guard.IsEqualTo(mcExt.CodecName.ToLowerInvariant(), ffmepgExt.CodecName.ToLowerInvariant());
                                 s._thumbanilManager.SetThumbnailGenerationCheckedMediaComposition(ffmepgExt.CodecName);
                                 s._frameGrabber = mcExt;                                
-                                db.Add(mcExt);
                                 Debug.WriteLine("ThumbGeneration use MediaComposition");
                                 s.NotSupportedCodec_OnceClear_MenuItem.Visibility = Visibility.Visible;
                             }
@@ -837,7 +998,28 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                         }
                     }
                 }
+                catch (Exception) when (loadCt.IsCancellationRequested)
+                {
+                    db.Dispose();
+                    if (ReferenceEquals(s._mediaLoadCts, mediaLoadCts))
+                    {
+                        s._mediaLoadCts = null;
+                        mediaLoadCts.Dispose();
+                    }
+                    return;
+                }
                 catch { }
+
+                if (loadCt.IsCancellationRequested)
+                {
+                    db.Dispose();
+                    if (ReferenceEquals(s._mediaLoadCts, mediaLoadCts))
+                    {
+                        s._mediaLoadCts = null;
+                        mediaLoadCts.Dispose();
+                    }
+                    return;
+                }
 
                 if (s._frameGrabber == null)
                 {
@@ -1276,29 +1458,35 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
     async Task OpenMediaWithDefaultAsync(StorageFile x, ICollection<IDisposable> db, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var mediaSource = MediaSource.CreateFromStorageFile(x);
         db.Add(mediaSource);
         
         var playbackItem = new MediaPlaybackItem(mediaSource);
         // 字幕の追加        
-        foreach (var subsFile in await LoadSameNameSubtitleFilesAsync(x))
+        foreach (var subsFile in await LoadSameNameSubtitleFilesAsync(x, ct))
         {
+            ct.ThrowIfCancellationRequested();
             try
             {
-                using (var stream = await subsFile.OpenReadAsync())
+                using (var stream = await subsFile.OpenReadAsync().AsTask(ct))
                 {
-                    var parser = await FFmpegInteropX.SubtitleParser.ReadSubtitleAsync(stream, subsFile.Name, null, null);                    
-                    mediaSource.ExternalTimedMetadataTracks.Add(parser.SubtitleTrack.SubtitleTrack);
+                    var parser = await FFmpegInteropX.SubtitleParser.ReadSubtitleAsync(stream, subsFile.Name, null, null);
                     db.Add(parser);
+                    ct.ThrowIfCancellationRequested();
+                    mediaSource.ExternalTimedMetadataTracks.Add(parser.SubtitleTrack.SubtitleTrack);
                 }
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch { }
         }
-        
+
+        ct.ThrowIfCancellationRequested();
         _mediaPlayer.Source = playbackItem;
         ct.ThrowIfCancellationRequested();
 
-        var extenrnalAudio = await LoadSameNameAudioTrackAsync(x, db);
+        var extenrnalAudio = await LoadSameNameAudioTrackAsync(x, db, ct);
+        ct.ThrowIfCancellationRequested();
         if (playbackItem.AudioTracks.Count == 0)
         {
             Debug.WriteLine($"video NO AUDIO. TRY find alt audio source.");
@@ -1318,6 +1506,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
         try
         {
             var stream = await _vm.ThumbnailManager.GetThumbnailImageFromPathAsync(x.Path, ct);
+            ct.ThrowIfCancellationRequested();
             if (stream != null 
                 && stream != Stream.Null
                 && stream.Length != 0)
@@ -1328,10 +1517,12 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 props.Thumbnail = RandomAccessStreamReference.CreateFromStream(memoryStream.AsRandomAccessStream());
             }
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { }
 
+        ct.ThrowIfCancellationRequested();
         playbackItem.ApplyDisplayProperties(props);
-        }
+    }
 
 
     [ObservableProperty]
@@ -1343,29 +1534,58 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
 
     async Task<IReadOnlyList<MovieChapter>> OpenMediaWithFFmpegAsync(StorageFile x, ICollection<IDisposable> db, CancellationToken ct)
     {
-        var fileStream = await x.OpenReadAsync();
-        var ms = await FFmpegMediaSource.CreateFromStreamAsync(fileStream, new MediaSourceConfig());
-        // Note: PlaybackSession 設定するとむしろ壊れる
-        //ms.PlaybackSession = MediaPlayer.PlaybackSession;
-        db.Add(ms);
-
-        // 字幕の追加
-        foreach (var subsFile in await LoadSameNameSubtitleFilesAsync(x))
+        var fileStream = await x.OpenReadAsync().AsTask(ct);
+        FFmpegMediaSource ms;
+        try
         {
+            ct.ThrowIfCancellationRequested();
+            ms = await FFmpegMediaSource.CreateFromStreamAsync(fileStream, new MediaSourceConfig());
             try
             {
-                using (var stream = await subsFile.OpenReadAsync())
+                ct.ThrowIfCancellationRequested();
+                db.Add(Disposable.Create((ms, fileStream), static resources =>
+                {
+                    resources.ms.Dispose();
+                    resources.fileStream.Dispose();
+                }));
+            }
+            catch
+            {
+                ms.Dispose();
+                throw;
+            }
+        }
+        catch
+        {
+            fileStream.Dispose();
+            throw;
+        }
+        // Note: PlaybackSession 設定するとむしろ壊れる
+        //ms.PlaybackSession = MediaPlayer.PlaybackSession;
+
+        // 字幕の追加
+        foreach (var subsFile in await LoadSameNameSubtitleFilesAsync(x, ct))
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                using (var stream = await subsFile.OpenReadAsync().AsTask(ct))
                 {
                     await ms.AddExternalSubtitleAsync(stream, subsFile.Name);
+                    ct.ThrowIfCancellationRequested();
                 }
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch { }
         }
         
+        ct.ThrowIfCancellationRequested();
         var playbackItem = ms.CreateMediaPlaybackItem();
         await ms.OpenWithMediaPlayerAsync(_mediaPlayer);
-            
-        var extenrnalAudio = await LoadSameNameAudioTrackAsync(x, db);
+        ct.ThrowIfCancellationRequested();
+
+        var extenrnalAudio = await LoadSameNameAudioTrackAsync(x, db, ct);
+        ct.ThrowIfCancellationRequested();
         if (ms.AudioStreams.Count == 0 && ms.Duration != TimeSpan.Zero && ms.Duration != TimeSpan.MaxValue)
         {
             Debug.WriteLine($"video NO AUDIO. TRY find alt audio source.");
@@ -1424,18 +1644,20 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
     List<(MediaPlaybackItem PlaybackItem, StorageFile SourceFile)> _externalAudioTrackFiles = [];
     async Task<MediaPlaybackItem?> LoadSameNameAudioTrackAsync(
         StorageFile videoFile,
-        ICollection<IDisposable> db)
+        ICollection<IDisposable> db,
+        CancellationToken ct)
     {
         try
         {
-            var folder = await videoFile.GetParentAsync();
+            var folder = await videoFile.GetParentAsync().AsTask(ct);
             string[] fileTypes = [".mp3", ".m4a", ".wma", ".wav", ".aac", ".adts", ".flac", ".ogg", ".oga", ".opus", ".weba"];
             var query = folder.CreateFileQueryWithOptions(
                 new Windows.Storage.Search.QueryOptions(Windows.Storage.Search.CommonFileQuery.DefaultQuery, fileTypes));
             var fileName = Path.GetFileNameWithoutExtension(videoFile.Name);
             ClearExternalAudioTracks();
-            foreach (var audioFile in (await query.GetFilesAsync()).Where(audioFile => audioFile.Name.StartsWith(fileName, StringComparison.Ordinal)))
+            foreach (var audioFile in (await query.GetFilesAsync().AsTask(ct)).Where(audioFile => audioFile.Name.StartsWith(fileName, StringComparison.Ordinal)))
             {
+                ct.ThrowIfCancellationRequested();
                 try
                 {
                     var audioMediaSource = MediaSource.CreateFromStorageFile(audioFile);
@@ -1447,15 +1669,42 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                 {
                     try
                     {
-                        var fileStream = await audioFile.OpenReadAsync();
-                        var ms = await FFmpegMediaSource.CreateFromStreamAsync(fileStream);
-                        _externalAudioTrackFiles.Add((ms.CreateMediaPlaybackItem(), audioFile));
+                        var fileStream = await audioFile.OpenReadAsync().AsTask(ct);
+                        try
+                        {
+                            var ms = await FFmpegMediaSource.CreateFromStreamAsync(fileStream);
+                            try
+                            {
+                                ct.ThrowIfCancellationRequested();
+                                db.Add(Disposable.Create((ms, fileStream), static resources =>
+                                {
+                                    resources.ms.Dispose();
+                                    resources.fileStream.Dispose();
+                                }));
+                                _externalAudioTrackFiles.Add((ms.CreateMediaPlaybackItem(), audioFile));
+                            }
+                            catch
+                            {
+                                ms.Dispose();
+                                throw;
+                            }
+                        }
+                        catch
+                        {
+                            fileStream.Dispose();
+                            throw;
+                        }
                     }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                     catch { }
                 }
             }
 
             return _externalAudioTrackFiles.ElementAtOrDefault(0).PlaybackItem;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {
@@ -1464,16 +1713,21 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
     }
 
     async Task<List<StorageFile>> LoadSameNameSubtitleFilesAsync(
-        StorageFile videoFile)
+        StorageFile videoFile,
+        CancellationToken ct)
     {
         try
         {
-            var folder = await videoFile.GetParentAsync();
+            var folder = await videoFile.GetParentAsync().AsTask(ct);
             string[] fileTypes = [".srt", ".vtt", ".ass", ".ssa", ".txt", ".lrc"];
             var query = folder.CreateFileQueryWithOptions(
                 new Windows.Storage.Search.QueryOptions(Windows.Storage.Search.CommonFileQuery.DefaultQuery, fileTypes));
             var fileName = Path.GetFileNameWithoutExtension(videoFile.Name);
-            return (await query.GetFilesAsync()).Where(subsFile => subsFile.Name.StartsWith(fileName, StringComparison.Ordinal)).ToList();
+            return (await query.GetFilesAsync().AsTask(ct)).Where(subsFile => subsFile.Name.StartsWith(fileName, StringComparison.Ordinal)).ToList();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {
@@ -1891,7 +2145,7 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
     {
         try
         {
-            using var stream = await file.OpenReadAsync();
+            using var stream = await file.OpenReadAsync().AsTask(ct);
             ct.ThrowIfCancellationRequested();
             using var source = await FFmpegMediaSource.CreateFromStreamAsync(stream);
             ct.ThrowIfCancellationRequested();
@@ -1900,6 +2154,10 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
+        }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(ct);
         }
         catch (Exception ex)
         {
@@ -2764,10 +3022,13 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                     await Task.Run(async () =>
                     {
                         using var movieStream = await movieFile.OpenReadAsync().AsTask(ct);
-                        using var fg = await FrameGrabber.CreateFromStreamAsync(movieStream).AsTask(ct);
+                        using var fg = await FrameGrabber.CreateFromStreamAsync(movieStream).AsTask();
+                        ct.ThrowIfCancellationRequested();
                         fg.DecodePixelHeight = 200;
-                        using var frame = await fg.ExtractVideoFrameAsync(videoPosition, true, 0).AsTask(ct);
-                        await frame.EncodeAsJpegAsync(stream).AsTask(ct);
+                        using var frame = await fg.ExtractVideoFrameAsync(videoPosition, true, 0).AsTask();
+                        ct.ThrowIfCancellationRequested();
+                        await frame.EncodeAsJpegAsync(stream).AsTask();
+                        ct.ThrowIfCancellationRequested();
                     }, ct);
                 }
                 else
@@ -2876,16 +3137,19 @@ public sealed partial class MovieViewerPage : Page, ITitlebarContentAware
                             await Task.Run(async () =>
                             {
                                 using var movieStream = await movieFile.OpenReadAsync().AsTask(ct);
-                                using var fg = await FrameGrabber.CreateFromStreamAsync(movieStream).AsTask(ct);
-                                using var frame = await fg.ExtractVideoFrameAsync(videoPosition, true, 0).AsTask(ct);
+                                using var fg = await FrameGrabber.CreateFromStreamAsync(movieStream).AsTask();
+                                ct.ThrowIfCancellationRequested();
+                                using var frame = await fg.ExtractVideoFrameAsync(videoPosition, true, 0).AsTask();
+                                ct.ThrowIfCancellationRequested();
                                 if (outputFormat == CanvasBitmapFileFormat.Png)
                                 {
-                                    await frame.EncodeAsPngAsync(fileStream).AsTask(ct);
+                                    await frame.EncodeAsPngAsync(fileStream).AsTask();
                                 }
                                 else
                                 {
-                                    await frame.EncodeAsJpegAsync(fileStream).AsTask(ct);
+                                    await frame.EncodeAsJpegAsync(fileStream).AsTask();
                                 }
+                                ct.ThrowIfCancellationRequested();
                             }, ct);
                         }
                         else
