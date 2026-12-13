@@ -177,6 +177,11 @@
       <DesignTime>True</DesignTime>
       <DependentUpon>Resources.resw</DependentUpon>
     </Compile>
+    <Compile Include="Strings\zh-Hans\Resources.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resources.resw</DependentUpon>
+    </Compile>
     <Compile Include="ViewModels\Albam.Commands\AlbamCreateCommand.cs" />
     <Compile Include="ViewModels\Albam.Commands\AlbamDeleteCommand.cs" />
     <Compile Include="ViewModels\Albam.Commands\AlbamEditCommand.cs" />
@@ -419,7 +424,10 @@
       <Generator>ResXFileCodeGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
     </PRIResource>
-    <PRIResource Include="Strings\zh-CHS\Resources.resw" />
+    <PRIResource Include="Strings\zh-Hans\Resources.resw">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
+    </PRIResource>
     <PRIResource Include="Strings\fr-FR\Resources.resw" />
     <PRIResource Include="Strings\en-US\Resources.resw" />
   </ItemGroup>
