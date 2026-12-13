@@ -760,19 +760,19 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         var storageItems = sourceItems.Select(x => x.Item.StorageItem).ToList();
         _messenger.SendShowTextNotificationMessage("MoveToFolder_Started_WithFolderName".Translate());
         if (!await MoveItemsToAsync(hostFolder, storageItems, default)) { return; }
-        _messenger.SendShowTextNotificationMessage(items.Count == 1
-            ? "MoveToFolder_Completed_Single".Translate((items[0]).Name, hostFolder.Name)
-            : "MoveToFolder_Completed_Multi".Translate(items.Count, hostFolder.Name));
+        _messenger.SendShowTextNotificationMessage(sourceItems.Count == 1
+            ? "MoveToFolder_Completed_Single".Translate(sourceItems[0].Name, hostFolder.Name)
+            : "MoveToFolder_Completed_Multi".Translate(sourceItems.Count, hostFolder.Name));
 
         StringBuilder sb = new StringBuilder();
-        foreach (var item in items.Cast<IStorageItemViewModel>())
+        foreach (var item in sourceItems)
         {
             _messenger.Send(new StorageItemNotFoundMessage(item.Path));
             sb.Clear();
             sb.Append(hostFolder.Path);
             sb.Append(Path.DirectorySeparatorChar);
             sb.Append(item.Name);
-            _messenger.Send(new StroageItemMovedOrRenamedMessage(sb.ToString(), item.Path));
+            _messenger.Send(new StroageItemMovedOrRenamedMessage(item.Path, sb.ToString()));
         }
 
         _vm.Selection.SelectedItems.Clear();
