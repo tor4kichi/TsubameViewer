@@ -237,331 +237,326 @@
       </Button>
     </Grid>
 
-      <uwpControls:DockPanel>
+    <uwpControls:DockPanel>
 
-        <Grid x:Name="SelectActionsContainer"
-              Visibility="Collapsed"
-              uwpControls:DockPanel.Dock="Top"
-              Background="{ThemeResource SystemChromeMediumHighColor}"
-              BorderBrush="{ThemeResource SystemBaseMediumLowColor}"
-              BorderThickness="0 0 0 1">
-          <CommandBar DefaultLabelPosition="Right"
-                      VerticalContentAlignment="Stretch"
-                      HorizontalContentAlignment="Stretch"
-                      MaxWidth="1600">
-            <CommandBar.Content>
-
-              <StackPanel Orientation="Horizontal"                          
-                          Spacing="16">
-                <TextBlock Text="{x:Bind _vm.SelectedCountDisplayText, Mode=OneWay}"
-                           VerticalAlignment="Center" />
-              </StackPanel>
-            </CommandBar.Content>
-
-            <CommandBar.PrimaryCommands>
+      <Grid x:Name="SelectActionsContainer"
+            Visibility="Collapsed"
+            uwpControls:DockPanel.Dock="Bottom"
+            Background="{ThemeResource SystemChromeMediumHighColor}"
+            BorderBrush="{ThemeResource SystemBaseMediumLowColor}"
+            BorderThickness="0 1 0 0">
+        <CommandBar DefaultLabelPosition="Right"
+                    VerticalContentAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    MaxWidth="1600">
+          <CommandBar.Content>
+            <StackPanel Orientation="Horizontal"
+                        Spacing="16">
+              <Button Content="{i18nExt:Localize Key=Cancel}"
+                      Click="{x:Bind _vm.Selection.EndSelection}"
+                      AccessKey="Q"
+                      Background="Transparent"
+                      VerticalAlignment="Stretch"
+                      Margin="0 6"
+                      ctwu:FrameworkElementExtensions.Cursor="Hand"
+                      BorderBrush="{ThemeResource SystemBaseLowColor}">
+                <Button.KeyboardAccelerators>
+                  <KeyboardAccelerator Key="Escape" />
+                </Button.KeyboardAccelerators>
+              </Button>
+              <TextBlock Text="{x:Bind _vm.SelectedCountDisplayText, Mode=OneWay}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </CommandBar.Content>
+          <CommandBar.PrimaryCommands>
             <AppBarButton Label="{i18nExt:Localize Key=MoveToFolder_OpenPicker}"
                           Command="{x:Bind OpenMoveDestinationDialogCommand}"
-                          ctwu:FrameworkElementExtensions.Cursor="Hand">
+                          ctwu:FrameworkElementExtensions.Cursor="Hand"
+                          BorderThickness="1"
+                          BorderBrush="{ThemeResource SystemBaseLowColor}">
 
             </AppBarButton>
-              <AppBarButton Label="{i18nExt:Localize Key=Favorite_AddItem}"                            
-                            BorderThickness="1"                            
-                            BorderBrush="{ThemeResource SystemBaseLowColor}"
-                            Command="{x:Bind _vm.FavoriteToggleCommand}"
-                            CommandParameter="{x:Bind _vm.Selection.SelectedItems, Mode=OneWay}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand">
-                <AppBarButton.Icon>
-                  <SymbolIcon Symbol="Favorite" />
-                </AppBarButton.Icon>
-                <AppBarButton.KeyboardAccelerators>
-                  <KeyboardAccelerator Key="O" />
-                </AppBarButton.KeyboardAccelerators>
-              </AppBarButton>
-              <AppBarButton x:Name="SelectAction_StorageItemRemoveButton"
-                            Label="{i18nExt:Localize Key=Delete}"
-                            Command="{x:Bind _vm.FileDeleteCommand}"
-                            CommandParameter="{x:Bind _vm.Selection.SelectedItems, Mode=OneWay}"
-                            AccessKey="D"
-                            BorderThickness="1"
-                            BorderBrush="{ThemeResource SystemBaseLowColor}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand">
-                <AppBarButton.Icon>
-                  <SymbolIcon Symbol="Delete" />
-                </AppBarButton.Icon>
-                <AppBarButton.KeyboardAccelerators>
-                  <KeyboardAccelerator Key="Delete" />
-                </AppBarButton.KeyboardAccelerators>
-              </AppBarButton>
-              <AppBarElementContainer VerticalContentAlignment="Stretch"
-                                      IsTabStop="False"
-                                      Margin="16 0 0 0">
-                <Button Content="{i18nExt:Localize Key=Cancel}"
-                        Click="{x:Bind _vm.Selection.EndSelection}"
-                        AccessKey="Q"
-                        Background="Transparent"
-                        VerticalAlignment="Stretch"
-                        Margin="0 6"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand">
-                  <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="Escape" />
-                  </Button.KeyboardAccelerators>
-                </Button>
-              </AppBarElementContainer>
-            </CommandBar.PrimaryCommands>
-          </CommandBar>
-        </Grid>
+            <AppBarButton Label="{i18nExt:Localize Key=Favorite_AddItem}"
+                          BorderThickness="1"
+                          BorderBrush="{ThemeResource SystemBaseLowColor}"
+                          Command="{x:Bind _vm.FavoriteToggleCommand}"
+                          CommandParameter="{x:Bind _vm.Selection.SelectedItems, Mode=OneWay}"
+                          ctwu:FrameworkElementExtensions.Cursor="Hand">
+              <AppBarButton.Icon>
+                <SymbolIcon Symbol="Favorite" />
+              </AppBarButton.Icon>
+              <AppBarButton.KeyboardAccelerators>
+                <KeyboardAccelerator Key="O" />
+              </AppBarButton.KeyboardAccelerators>
+            </AppBarButton>
+            <AppBarButton x:Name="SelectAction_StorageItemRemoveButton"
+                          Label="{i18nExt:Localize Key=Delete}"
+                          Command="{x:Bind _vm.FileDeleteCommand}"
+                          CommandParameter="{x:Bind _vm.Selection.SelectedItems, Mode=OneWay}"
+                          AccessKey="D"
+                          BorderThickness="1"
+                          BorderBrush="{ThemeResource SystemBaseLowColor}"
+                          ctwu:FrameworkElementExtensions.Cursor="Hand">
+              <AppBarButton.Icon>
+                <SymbolIcon Symbol="Delete" />
+              </AppBarButton.Icon>
+              <AppBarButton.KeyboardAccelerators>
+                <KeyboardAccelerator Key="Delete" />
+              </AppBarButton.KeyboardAccelerators>
+            </AppBarButton>
+          </CommandBar.PrimaryCommands>
+        </CommandBar>
+      </Grid>
 
-        <StackPanel x:Name="HeaderLayout"
-                    Background="{ThemeResource ApplicationContentBackgroundBrush}"
-                    tkWinUI:FrameworkElementExtensions.EnableActualSizeBinding="True"
-                    uwpControls:DockPanel.Dock="Top"
-                    HorizontalAlignment="Stretch">
-          <uwpControls:DockPanel x:Name="FilesActionLayout"
-                                 Margin="0 16 0 8">
+      <StackPanel x:Name="HeaderLayout"
+                  Background="{ThemeResource ApplicationContentBackgroundBrush}"
+                  tkWinUI:FrameworkElementExtensions.EnableActualSizeBinding="True"
+                  uwpControls:DockPanel.Dock="Top"
+                  HorizontalAlignment="Stretch">
+        <uwpControls:DockPanel x:Name="FilesActionLayout"
+                               Margin="0 16 0 8">
 
-            <StackPanel uwpControls:DockPanel.Dock="Bottom"
-                        Orientation="Horizontal"
-                        Visibility="{x:Bind _vm.DisplaySortTypeInheritancePath, Mode=OneWay, Converter={StaticResource StringNotEmptyToVisibleConverter}}">
-              <TextBlock Opacity="0.7">
+          <StackPanel uwpControls:DockPanel.Dock="Bottom"
+                      Orientation="Horizontal"
+                      Visibility="{x:Bind _vm.DisplaySortTypeInheritancePath, Mode=OneWay, Converter={StaticResource StringNotEmptyToVisibleConverter}}">
+            <TextBlock Opacity="0.7">
                 <Run Text="{i18nExt:Localize Key=Sort_InheritancePath}" />: <Run Text="{x:Bind _vm.DisplaySortTypeInheritancePath, Mode=OneWay}" />
-              </TextBlock>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal"
-                        uwpControls:DockPanel.Dock="Left"
-                        Spacing="8">
-              <DropDownButton x:Name="FileSortButton"
-                              Background="Transparent"
-                              ToolTipService.ToolTip="{i18nExt:Localize Key=FileSortTitle}"
-                              AccessKey="S"
-                              CornerRadius="4"
-                              ctwu:FrameworkElementExtensions.Cursor="Hand">
-                <!-- x:Bindを使うと初めて表示する時にローカライズ前の文字列が見えることがある -->
-                <TextBlock Text="{Binding SelectedFileSortType, Mode=OneWay, Converter={StaticResource LocalizeConverter}}" />
-                <DropDownButton.Flyout>
-                  <MenuFlyout>
-                    <MenuFlyoutItem Text="{i18nExt:Localize Key=Sort_Unselected}"
-                                    Command="{x:Bind _vm.ChangeFileSortCommand}"
-                                    CommandParameter="{x:Null}" />
-                    <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.UpdateTimeDecending}"
-                                    Command="{x:Bind _vm.ChangeFileSortCommand}">
-                      <MenuFlyoutItem.CommandParameter>
-                        <folderModels:FileSortType>UpdateTimeDecending</folderModels:FileSortType>
-                      </MenuFlyoutItem.CommandParameter>
-                    </MenuFlyoutItem>
-                    <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.UpdateTimeAscending}"
-                                    Command="{x:Bind _vm.ChangeFileSortCommand}">
-                      <MenuFlyoutItem.CommandParameter>
-                        <folderModels:FileSortType>UpdateTimeAscending</folderModels:FileSortType>
-                      </MenuFlyoutItem.CommandParameter>
-                    </MenuFlyoutItem>
-                    <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.TitleAscending}"
-                                    Command="{x:Bind _vm.ChangeFileSortCommand}">
-                      <MenuFlyoutItem.CommandParameter>
-                        <folderModels:FileSortType>TitleAscending</folderModels:FileSortType>
-                      </MenuFlyoutItem.CommandParameter>
-                    </MenuFlyoutItem>
-                    <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.TitleDecending}"
-                                    Command="{x:Bind _vm.ChangeFileSortCommand}">
-                      <MenuFlyoutItem.CommandParameter>
-                        <folderModels:FileSortType>TitleDecending</folderModels:FileSortType>
-                      </MenuFlyoutItem.CommandParameter>
-                    </MenuFlyoutItem>
-                  </MenuFlyout>
-                </DropDownButton.Flyout>
+            </TextBlock>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal"
+                      uwpControls:DockPanel.Dock="Left"
+                      Spacing="8">
+            <DropDownButton x:Name="FileSortButton"
+                            Background="Transparent"
+                            ToolTipService.ToolTip="{i18nExt:Localize Key=FileSortTitle}"
+                            AccessKey="S"
+                            CornerRadius="4"
+                            ctwu:FrameworkElementExtensions.Cursor="Hand">
+              <!-- x:Bindを使うと初めて表示する時にローカライズ前の文字列が見えることがある -->
+              <TextBlock Text="{Binding SelectedFileSortType, Mode=OneWay, Converter={StaticResource LocalizeConverter}}" />
+              <DropDownButton.Flyout>
+                <MenuFlyout>
+                  <MenuFlyoutItem Text="{i18nExt:Localize Key=Sort_Unselected}"
+                                  Command="{x:Bind _vm.ChangeFileSortCommand}"
+                                  CommandParameter="{x:Null}" />
+                  <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.UpdateTimeDecending}"
+                                  Command="{x:Bind _vm.ChangeFileSortCommand}">
+                    <MenuFlyoutItem.CommandParameter>
+                      <folderModels:FileSortType>UpdateTimeDecending</folderModels:FileSortType>
+                    </MenuFlyoutItem.CommandParameter>
+                  </MenuFlyoutItem>
+                  <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.UpdateTimeAscending}"
+                                  Command="{x:Bind _vm.ChangeFileSortCommand}">
+                    <MenuFlyoutItem.CommandParameter>
+                      <folderModels:FileSortType>UpdateTimeAscending</folderModels:FileSortType>
+                    </MenuFlyoutItem.CommandParameter>
+                  </MenuFlyoutItem>
+                  <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.TitleAscending}"
+                                  Command="{x:Bind _vm.ChangeFileSortCommand}">
+                    <MenuFlyoutItem.CommandParameter>
+                      <folderModels:FileSortType>TitleAscending</folderModels:FileSortType>
+                    </MenuFlyoutItem.CommandParameter>
+                  </MenuFlyoutItem>
+                  <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.TitleDecending}"
+                                  Command="{x:Bind _vm.ChangeFileSortCommand}">
+                    <MenuFlyoutItem.CommandParameter>
+                      <folderModels:FileSortType>TitleDecending</folderModels:FileSortType>
+                    </MenuFlyoutItem.CommandParameter>
+                  </MenuFlyoutItem>
+                </MenuFlyout>
+              </DropDownButton.Flyout>
 
-                <DropDownButton.KeyboardAccelerators>
-                  <KeyboardAccelerator Key="S"
-                                       Modifiers="Control" />
-                </DropDownButton.KeyboardAccelerators>
-              </DropDownButton>
-              <Button Margin="0 0 0 0"
-                      ctwu:FrameworkElementExtensions.Cursor="Hand">
-                <Button.Content>
-                  <SymbolIcon Symbol="More" />
-                </Button.Content>
+              <DropDownButton.KeyboardAccelerators>
+                <KeyboardAccelerator Key="S"
+                                     Modifiers="Control" />
+              </DropDownButton.KeyboardAccelerators>
+            </DropDownButton>
+            <Button Margin="0 0 0 0"
+                    ctwu:FrameworkElementExtensions.Cursor="Hand">
+              <Button.Content>
+                <SymbolIcon Symbol="More" />
+              </Button.Content>
 
-                <Button.Flyout>
-                  <Flyout Placement="Bottom"
-                          x:Name="ChildFolderSettingsFlyout"
-                          Opened="ChildFolderSettingsFlyout_Opened">
-                    <StackPanel Spacing="16">
+              <Button.Flyout>
+                <Flyout Placement="Bottom"
+                        x:Name="ChildFolderSettingsFlyout"
+                        Opened="ChildFolderSettingsFlyout_Opened">
+                  <StackPanel Spacing="16">
 
-                      <winUIControls:DockPanel Margin="0 0 0 0">
-                        <ToggleSwitch x:Name="Landscape"
-                                      IsOn="{x:Bind _vm.FolderItemDisplayWithLandscape, Mode=TwoWay}"
-                                      Style="{StaticResource ToggleSwitchNoHeader}"
-                                      winUIControls:DockPanel.Dock="Right" />
+                    <winUIControls:DockPanel Margin="0 0 0 0">
+                      <ToggleSwitch x:Name="Landscape"
+                                    IsOn="{x:Bind _vm.FolderItemDisplayWithLandscape, Mode=TwoWay}"
+                                    Style="{StaticResource ToggleSwitchNoHeader}"
+                                    winUIControls:DockPanel.Dock="Right" />
 
-                        <TextBlock Text="{i18nExt:Localize Key=FolderItemDisplayWithLandscape}" />
-                      </winUIControls:DockPanel>
+                      <TextBlock Text="{i18nExt:Localize Key=FolderItemDisplayWithLandscape}" />
+                    </winUIControls:DockPanel>
 
-                      <StackPanel>
-                        <TextBlock x:Name="ChildImageFolderOpenModeButtonHeaderText"
-                                   Text="{i18nExt:Localize Key=ChildImagesFolderOpenMode}"
-                                   Visibility="Collapsed" />
+                    <StackPanel>
+                      <TextBlock x:Name="ChildImageFolderOpenModeButtonHeaderText"
+                                 Text="{i18nExt:Localize Key=ChildImagesFolderOpenMode}"
+                                 Visibility="Collapsed" />
 
-                        <winUIControls:Segmented x:Name="ChildImageFolderOpenModeButton"
-                                                 Background="Transparent"
-                                                 Visibility="Collapsed"
-                                                 CornerRadius="4"
-                                                 ItemsSource="{x:Bind _vm.ChildImagesFolderOpenModeItems}"
-                                                 SelectedItem="{x:Bind _vm.SelectedChildImagesFolderOpenMode, Mode=OneWay}"
-                                                 SelectionChanged="ChildImageFolderOpenModeButton_SelectionChanged"
-                                                 ItemTemplate="{StaticResource LocalizeTextTemplate}">
-                        </winUIControls:Segmented>
-                      </StackPanel>
-
-                      <StackPanel>
-                        <TextBlock x:Name="ChildFolderSortButtonHeaderText"
-                                   Text="{i18nExt:Localize Key=Sort_DefaultChildItemSort}"
-                                   Visibility="Collapsed" />
-                        <DropDownButton x:Name="ChildFolderSortButton"
-                                        Content="{x:Bind _vm.SelectedChildFileSortType, Mode=OneWay, Converter={StaticResource LocalizeConverter}, FallbackValue=''}"
-                                        Background="Transparent"
-                                        Visibility="Collapsed"
-                                        CornerRadius="4"
-                                        MinHeight="32"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Left">
-                          <DropDownButton.Flyout>
-                            <MenuFlyout Placement="Bottom">
-                              <MenuFlyoutItem Text="{i18nExt:Localize Key=Sort_Unselected}"
-                                              Command="{x:Bind _vm.ChangeChildFileSortCommand}"
-                                              CommandParameter="{x:Null}">
-                              </MenuFlyoutItem>
-                              <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.UpdateTimeDecending}"
-                                              Command="{x:Bind _vm.ChangeChildFileSortCommand}">
-                                <MenuFlyoutItem.CommandParameter>
-                                  <folderModels:FileSortType>UpdateTimeDecending</folderModels:FileSortType>
-                                </MenuFlyoutItem.CommandParameter>
-                              </MenuFlyoutItem>
-                              <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.UpdateTimeAscending}"
-                                              Command="{x:Bind _vm.ChangeChildFileSortCommand}">
-                                <MenuFlyoutItem.CommandParameter>
-                                  <folderModels:FileSortType>UpdateTimeAscending</folderModels:FileSortType>
-                                </MenuFlyoutItem.CommandParameter>
-                              </MenuFlyoutItem>
-                              <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.TitleAscending}"
-                                              Command="{x:Bind _vm.ChangeChildFileSortCommand}">
-                                <MenuFlyoutItem.CommandParameter>
-                                  <folderModels:FileSortType>TitleAscending</folderModels:FileSortType>
-                                </MenuFlyoutItem.CommandParameter>
-                              </MenuFlyoutItem>
-                              <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.TitleDecending}"
-                                              Command="{x:Bind _vm.ChangeChildFileSortCommand}">
-                                <MenuFlyoutItem.CommandParameter>
-                                  <folderModels:FileSortType>TitleDecending</folderModels:FileSortType>
-                                </MenuFlyoutItem.CommandParameter>
-                              </MenuFlyoutItem>
-                            </MenuFlyout>
-                          </DropDownButton.Flyout>
-                        </DropDownButton>
-                      </StackPanel>
+                      <winUIControls:Segmented x:Name="ChildImageFolderOpenModeButton"
+                                               Background="Transparent"
+                                               Visibility="Collapsed"
+                                               CornerRadius="4"
+                                               ItemsSource="{x:Bind _vm.ChildImagesFolderOpenModeItems}"
+                                               SelectedItem="{x:Bind _vm.SelectedChildImagesFolderOpenMode, Mode=OneWay}"
+                                               SelectionChanged="ChildImageFolderOpenModeButton_SelectionChanged"
+                                               ItemTemplate="{StaticResource LocalizeTextTemplate}">
+                      </winUIControls:Segmented>
                     </StackPanel>
-                  </Flyout>
-                </Button.Flyout>
-              </Button>
-            </StackPanel>
 
-            <StackPanel Orientation="Horizontal"
-                        Margin="8 0"
-                        uwpControls:DockPanel.Dock="Right">
-              <Button Command="{x:Bind _vm.RefreshPageCommand}"
-                      Visibility="{x:Bind _vm.RequireRefresh, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}"
-                      Style="{ThemeResource AccentButtonStyle}"
-                      Margin="8 0 16 0"
-                      ctwu:FrameworkElementExtensions.Cursor="Hand">
-                <StackPanel Orientation="Horizontal"
-                            Spacing="4">
-                  <SymbolIcon Symbol="Refresh"
-                              Style="{StaticResource TitlebarSymbolIcon}" />
-                  <TextBlock Text="{i18nExt:Localize Key=Refresh}"
-                             VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
-              <Border Visibility="{x:Bind _vm.HasFileItem, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}"
-                      uwpControls:DockPanel.Dock="Right"
-                      Margin="8 0 16 0">
-                <winUIControls:Segmented uwpControls:DockPanel.Dock="Right"
-                                         SelectionMode="Single"
-                                         SelectionChanged="ContentViewTypeSelector_SelectionChanged"
-                                         x:Name="ContentViewTypeSelector"
-                                         AccessKey="L"
-                                         ctwu:FrameworkElementExtensions.Cursor="Hand">
-                  <winUIControls:SegmentedItem Content="{i18nExt:Localize Key=ChangeViewToFolderListupPage}"
-                                               IsSelected="True"
-                                               x:Name="ContentViewType_FolderListup" />
-                  <winUIControls:SegmentedItem Content="{i18nExt:Localize Key=ChangeViewToImageListupPage}"                                               
-                                               x:Name="ContentViewType_ImageListup" />
-                </winUIControls:Segmented>
-              </Border>
+                    <StackPanel>
+                      <TextBlock x:Name="ChildFolderSortButtonHeaderText"
+                                 Text="{i18nExt:Localize Key=Sort_DefaultChildItemSort}"
+                                 Visibility="Collapsed" />
+                      <DropDownButton x:Name="ChildFolderSortButton"
+                                      Content="{x:Bind _vm.SelectedChildFileSortType, Mode=OneWay, Converter={StaticResource LocalizeConverter}, FallbackValue=''}"
+                                      Background="Transparent"
+                                      Visibility="Collapsed"
+                                      CornerRadius="4"
+                                      MinHeight="32"
+                                      HorizontalAlignment="Stretch"
+                                      HorizontalContentAlignment="Left">
+                        <DropDownButton.Flyout>
+                          <MenuFlyout Placement="Bottom">
+                            <MenuFlyoutItem Text="{i18nExt:Localize Key=Sort_Unselected}"
+                                            Command="{x:Bind _vm.ChangeChildFileSortCommand}"
+                                            CommandParameter="{x:Null}">
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.UpdateTimeDecending}"
+                                            Command="{x:Bind _vm.ChangeChildFileSortCommand}">
+                              <MenuFlyoutItem.CommandParameter>
+                                <folderModels:FileSortType>UpdateTimeDecending</folderModels:FileSortType>
+                              </MenuFlyoutItem.CommandParameter>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.UpdateTimeAscending}"
+                                            Command="{x:Bind _vm.ChangeChildFileSortCommand}">
+                              <MenuFlyoutItem.CommandParameter>
+                                <folderModels:FileSortType>UpdateTimeAscending</folderModels:FileSortType>
+                              </MenuFlyoutItem.CommandParameter>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.TitleAscending}"
+                                            Command="{x:Bind _vm.ChangeChildFileSortCommand}">
+                              <MenuFlyoutItem.CommandParameter>
+                                <folderModels:FileSortType>TitleAscending</folderModels:FileSortType>
+                              </MenuFlyoutItem.CommandParameter>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="{i18nExt:Localize Key=FileSortType.TitleDecending}"
+                                            Command="{x:Bind _vm.ChangeChildFileSortCommand}">
+                              <MenuFlyoutItem.CommandParameter>
+                                <folderModels:FileSortType>TitleDecending</folderModels:FileSortType>
+                              </MenuFlyoutItem.CommandParameter>
+                            </MenuFlyoutItem>
+                          </MenuFlyout>
+                        </DropDownButton.Flyout>
+                      </DropDownButton>
+                    </StackPanel>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
 
-              <TextBlock VerticalAlignment="Center"
-                         Visibility="{x:Bind _vm.NotEmptyToVisible(_vm.FilterText), Mode=OneWay}"
-                         Margin="0 0 8 0"
-                         Opacity="0.7">
+          <StackPanel Orientation="Horizontal"
+                      Margin="8 0"
+                      uwpControls:DockPanel.Dock="Right">
+            <Button Command="{x:Bind _vm.RefreshPageCommand}"
+                    Visibility="{x:Bind _vm.RequireRefresh, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}"
+                    Style="{ThemeResource AccentButtonStyle}"
+                    Margin="8 0 16 0"
+                    ctwu:FrameworkElementExtensions.Cursor="Hand">
+              <StackPanel Orientation="Horizontal"
+                          Spacing="4">
+                <SymbolIcon Symbol="Refresh"
+                            Style="{StaticResource TitlebarSymbolIcon}" />
+                <TextBlock Text="{i18nExt:Localize Key=Refresh}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Border Visibility="{x:Bind _vm.HasFileItem, Mode=OneWay, Converter={StaticResource TrueToVisibleConverter}}"
+                    uwpControls:DockPanel.Dock="Right"
+                    Margin="8 0 16 0">
+              <winUIControls:Segmented uwpControls:DockPanel.Dock="Right"
+                                       SelectionMode="Single"
+                                       SelectionChanged="ContentViewTypeSelector_SelectionChanged"
+                                       x:Name="ContentViewTypeSelector"
+                                       AccessKey="L"
+                                       ctwu:FrameworkElementExtensions.Cursor="Hand">
+                <winUIControls:SegmentedItem Content="{i18nExt:Localize Key=ChangeViewToFolderListupPage}"
+                                             IsSelected="True"
+                                             x:Name="ContentViewType_FolderListup" />
+                <winUIControls:SegmentedItem Content="{i18nExt:Localize Key=ChangeViewToImageListupPage}"
+                                             x:Name="ContentViewType_ImageListup" />
+              </winUIControls:Segmented>
+            </Border>
+
+            <TextBlock VerticalAlignment="Center"
+                       Visibility="{x:Bind _vm.NotEmptyToVisible(_vm.FilterText), Mode=OneWay}"
+                       Margin="0 0 8 0"
+                       Opacity="0.7">
               <Run Text="{x:Bind _vm.FileItemsView.Count, Mode=OneWay, Converter={StaticResource LocalizeKeyAsParametersConverter}, ConverterParameter='Search_FilteredDisplayItemsCount'}" />
-              </TextBlock>
-              <TextBlock Margin="0 0 0 0"
-                         VerticalAlignment="Center"
-                         Opacity="0.7">
+            </TextBlock>
+            <TextBlock Margin="0 0 0 0"
+                       VerticalAlignment="Center"
+                       Opacity="0.7">
               <Run Text="{x:Bind _vm.FolderItems.Count, Mode=OneWay, Converter={StaticResource LocalizeKeyAsParametersConverter}, ConverterParameter='Search_DisplayItemsCount'}" />
-              </TextBlock>
-            </StackPanel>
+            </TextBlock>
+          </StackPanel>
 
-            <Border />
-          </uwpControls:DockPanel>
+          <Border />
+        </uwpControls:DockPanel>
 
-          <Border Background="{ThemeResource SystemBaseLowColor}"
-                  Height="1"
-                  Opacity="0.5"></Border>
-        </StackPanel>
+        <Border Background="{ThemeResource SystemBaseLowColor}"
+                Height="1"
+                Opacity="0.5"></Border>
+      </StackPanel>
 
-        <uwpControls1:AdaptiveGridView ItemsSource="{x:Bind _vm.FileItemsView}"
-                                       ContainerContentChanging="FoldersAdaptiveGridView_ContainerContentChanging1"
-                                      x:Name="FoldersAdaptiveGridView"
-                                      StretchContentForSingleRow="False"
-                                      OneRowModeEnabled="False"
-                                      ItemTemplateSelector="{StaticResource FolderItemTemplateSelector}"
-                                      ItemContainerStyle="{StaticResource FolderStyle}"
-                                      DesiredWidth="{StaticResource FolderGridViewItemWidth}"
-                                      ItemHeight="{StaticResource FolderGridViewItemHeight}"
-                                      IsItemClickEnabled="True"
-                                       ItemClickCommand="{x:Bind OpenItemCommand}"
-                                      IsSynchronizedWithCurrentItem="False"
-                                      SelectionMode="None"
-                                       PointerPressed="FoldersAdaptiveGridView_PointerPressed"
-                                       PointerReleased="FoldersAdaptiveGridView_PointerReleased"
-                                      IsMultiSelectCheckBoxEnabled="True"
-                                      IsTabStop="False"                                       
-                                      ContextFlyout="{StaticResource StorageItemMenuFlyout}"
-                                       tkWinUI:ScrollViewerExtensions.VerticalScrollBarMargin="0 0 0 0"
-                                      XYFocusUp="{x:Bind FileSortButton}"
-                                      SelectedItem="{x:Bind _vm.FolderLastIntractItem, Mode=TwoWay}"
-                                      SelectionChanged="OnSelectionChanged"
-                                      CanDragItems="True"
-                                      DragItemsStarting="FoldersAdaptiveGridView_DragItemsStarting"
-                                      DragItemsCompleted="FoldersAdaptiveGridView_DragItemsCompleted"
-                                      AllowDrop="True"
-                                       DataFetchSize="0.5">
+      <uwpControls1:AdaptiveGridView ItemsSource="{x:Bind _vm.FileItemsView}"
+                                     ContainerContentChanging="FoldersAdaptiveGridView_ContainerContentChanging1"
+                                     x:Name="FoldersAdaptiveGridView"
+                                     StretchContentForSingleRow="False"
+                                     OneRowModeEnabled="False"
+                                     ItemTemplateSelector="{StaticResource FolderItemTemplateSelector}"
+                                     ItemContainerStyle="{StaticResource FolderStyle}"
+                                     DesiredWidth="{StaticResource FolderGridViewItemWidth}"
+                                     ItemHeight="{StaticResource FolderGridViewItemHeight}"
+                                     IsItemClickEnabled="True"
+                                     ItemClickCommand="{x:Bind OpenItemCommand}"
+                                     IsSynchronizedWithCurrentItem="False"
+                                     SelectionMode="None"
+                                     PointerPressed="FoldersAdaptiveGridView_PointerPressed"
+                                     PointerReleased="FoldersAdaptiveGridView_PointerReleased"
+                                     IsMultiSelectCheckBoxEnabled="True"
+                                     IsTabStop="False"
+                                     ContextFlyout="{StaticResource StorageItemMenuFlyout}"
+                                     tkWinUI:ScrollViewerExtensions.VerticalScrollBarMargin="0 0 0 0"
+                                     XYFocusUp="{x:Bind FileSortButton}"
+                                     SelectedItem="{x:Bind _vm.FolderLastIntractItem, Mode=TwoWay}"
+                                     SelectionChanged="OnSelectionChanged"
+                                     CanDragItems="True"
+                                     DragItemsStarting="FoldersAdaptiveGridView_DragItemsStarting"
+                                     DragItemsCompleted="FoldersAdaptiveGridView_DragItemsCompleted"
+                                     AllowDrop="True"
+                                     DataFetchSize="0.5">
 
-          <GridView.ItemContainerTransitions>
-            <TransitionCollection />
-          </GridView.ItemContainerTransitions>
+        <GridView.ItemContainerTransitions>
+          <TransitionCollection />
+        </GridView.ItemContainerTransitions>
 
-          <i:Interaction.Behaviors>
-            <uiNavigation:UINavigationTriggerBehavior Kind="Context1">
-              <uiNavigation:BypassToCurrentFocusElementDataContextAction>
-                <i:InvokeCommandAction Command="{x:Bind SelectionChangeCommand}" />
-              </uiNavigation:BypassToCurrentFocusElementDataContextAction>
-            </uiNavigation:UINavigationTriggerBehavior>
-          </i:Interaction.Behaviors>
+        <i:Interaction.Behaviors>
+          <uiNavigation:UINavigationTriggerBehavior Kind="Context1">
+            <uiNavigation:BypassToCurrentFocusElementDataContextAction>
+              <i:InvokeCommandAction Command="{x:Bind SelectionChangeCommand}" />
+            </uiNavigation:BypassToCurrentFocusElementDataContextAction>
+          </uiNavigation:UINavigationTriggerBehavior>
+        </i:Interaction.Behaviors>
 
-        </uwpControls1:AdaptiveGridView>
+      </uwpControls1:AdaptiveGridView>
 
-      </uwpControls:DockPanel>
-
-    </SplitView>
+    </uwpControls:DockPanel>
 
     <Grid IsHitTestVisible="False"
           Visibility="Collapsed"
@@ -761,7 +756,6 @@
             <Setter Target="FoldersAdaptiveGridView.Padding" Value="48 0 48 27" />
             <Setter Target="HeaderLayout.Padding" Value="48 0 48 0" />
             <Setter Target="SelectActionsContainer.Padding" Value="48 0 48 0" />            
-            <Setter Target="FolderSelectionSplitView.DisplayMode" Value="Inline" />
           </VisualState.Setters>
         </VisualState>
         <VisualState>
@@ -772,7 +766,6 @@
             <Setter Target="FoldersAdaptiveGridView.Padding" Value="280 0 280 32" />
             <Setter Target="HeaderLayout.Padding" Value="280 0 280 0" />
             <Setter Target="SelectActionsContainer.Padding" Value="280 0 280 0" />            
-            <Setter Target="FolderSelectionSplitView.DisplayMode" Value="Inline" />
           </VisualState.Setters>
         </VisualState>
         <VisualState>
@@ -783,7 +776,6 @@
             <Setter Target="FoldersAdaptiveGridView.Padding" Value="140 0 140 32" />
             <Setter Target="HeaderLayout.Padding" Value="140 0 140 0" />
             <Setter Target="SelectActionsContainer.Padding" Value="140 0 140 0" />            
-            <Setter Target="FolderSelectionSplitView.DisplayMode" Value="Inline" />
           </VisualState.Setters>
         </VisualState>
         <VisualState>

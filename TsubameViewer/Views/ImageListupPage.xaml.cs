@@ -85,6 +85,9 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
     {
         ContentViewTypeSelector.SelectedIndex = 1;
 
+        _vm.Selection.SelectedItems.CollectionChanged += SelectedItems_CollectionChanged;
+        OpenMoveDestinationDialogCommand.NotifyCanExecuteChanged();
+
         _messenger.Unregister<RequestConnectedAnimationMessage>(this);
         _messenger.Unregister<PreNavigationNotifyMessage>(this);
         _messenger.Unregister<NavigationCompletedMessage>(this);
@@ -131,9 +134,15 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
 
     void FolderListupPage_Unloaded(object sender, RoutedEventArgs e)
     {
+        _vm.Selection.SelectedItems.CollectionChanged -= SelectedItems_CollectionChanged;
         _messenger.Unregister<RequestConnectedAnimationMessage>(this);
         _messenger.Unregister<PreNavigationNotifyMessage>(this);
         _messenger.Unregister<NavigationCompletedMessage>(this);
+    }
+
+    void SelectedItems_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        OpenMoveDestinationDialogCommand.NotifyCanExecuteChanged();
     }
 
     CancellationTokenSource? _manualCts;
@@ -734,7 +743,7 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         itemVM.IsSelected = !itemVM.IsSelected;
         ItemSelectedProcess(itemVM);
     }
-    
+
     async Task MoveToFolderSelectedItemsAsync(StorageFolder? hostFolder)
     {
         if (hostFolder == null) { return; }
@@ -764,7 +773,12 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         ClearSelection();
     }
 
-    [RelayCommand]
+    bool CanOpenMoveDestinationDialog()
+    {
+        return _vm.Selection.SelectedItems.Count > 0;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanOpenMoveDestinationDialog))]
     async Task OpenMoveDestinationDialogAsync()
     {
         if (_vm.Selection.SelectedItems.Count == 0) { return; }
