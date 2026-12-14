@@ -230,6 +230,8 @@ public sealed partial class ImageListupPageViewModel
     [ObservableProperty]
     StorageItemViewModel? _currentFolderItem;
 
+    public string? LastMoveDestinationPath { get; set; }
+
     [ObservableProperty]
     bool _isFavoriteAlbam;
 

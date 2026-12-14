@@ -276,6 +276,29 @@ public sealed class StorageWriteAccessHelper
             });
     }
 
+    public Task<bool> CopyItemAsync(
+        IStorageItem sourceItem,
+        StorageFolder destinationFolder,
+        CancellationToken cancellationToken = default)
+    {
+        if (sourceItem is StorageFolder sourceFolder
+            && !MoveFolderToOhterFolderHelper.CanMove(sourceFolder, destinationFolder))
+        {
+            throw new InvalidOperationException("A folder cannot be copied into itself or one of its descendants.");
+        }
+
+        var sourceParentPath = Path.GetDirectoryName(sourceItem.Path) ?? sourceItem.Path;
+        return RunWithAccessRetryAsync(
+            new[] { sourceParentPath, destinationFolder.Path },
+            () => CopyItemCoreAsync(sourceItem, destinationFolder, cancellationToken),
+            async grants =>
+            {
+                var writableSource = await grants.GetItemAsync(sourceItem.Path);
+                var writableDestination = await grants.GetFolderAsync(destinationFolder.Path);
+                await CopyItemCoreAsync(writableSource, writableDestination, cancellationToken);
+            });
+    }
+
     private static Task MoveItemCoreAsync(
         IStorageItem sourceItem,
         StorageFolder destinationFolder,
@@ -299,6 +322,41 @@ public sealed class StorageWriteAccessHelper
         }
 
         throw new NotSupportedException($"Moving this storage item type is not supported: {sourceItem.GetType().FullName}");
+    }
+
+    private static async Task CopyItemCoreAsync(
+        IStorageItem sourceItem,
+        StorageFolder destinationFolder,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (sourceItem is StorageFile file)
+        {
+            await file.CopyAsync(destinationFolder, file.Name, NameCollisionOption.FailIfExists).AsTask(cancellationToken);
+            return;
+        }
+
+        if (sourceItem is StorageFolder sourceFolder)
+        {
+            var destinationSubfolder = await destinationFolder.CreateFolderAsync(
+                sourceFolder.Name,
+                CreationCollisionOption.FailIfExists).AsTask(cancellationToken);
+            var folders = await sourceFolder.GetFoldersAsync().AsTask(cancellationToken);
+            foreach (var childFolder in folders)
+            {
+                await CopyItemCoreAsync(childFolder, destinationSubfolder, cancellationToken);
+            }
+
+            var files = await sourceFolder.GetFilesAsync().AsTask(cancellationToken);
+            foreach (var childFile in files)
+            {
+                await CopyItemCoreAsync(childFile, destinationSubfolder, cancellationToken);
+            }
+
+            return;
+        }
+
+        throw new NotSupportedException($"Copying this storage item type is not supported: {sourceItem.GetType().FullName}");
     }
 
     public static bool IsWriteAccessDenied(Exception exception)

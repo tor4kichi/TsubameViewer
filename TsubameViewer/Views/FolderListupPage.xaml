@@ -237,41 +237,6 @@
       </Button>
     </Grid>
 
-    
-    <SplitView DisplayMode="Overlay"
-               PanePlacement="Left"
-               x:Name="FolderSelectionSplitView"
-               OpenPaneLength="280">
-      <SplitView.Pane>
-        <uwpControls:DockPanel Margin="8 16 8 0">
-
-          <StackPanel uwpControls:DockPanel.Dock="Top" Margin="0 0 0 16">
-            <Button Command="{x:Bind MoveToFolderSelectedItemsCommand}"
-                    CommandParameter="{x:Bind MoveToFolderTargetSelector.SelectedItem, Mode=OneWay}"
-                    HorizontalAlignment="Stretch"
-                    Style="{ThemeResource AccentButtonStyle}"
-                    ctwu:FrameworkElementExtensions.Cursor="Hand">
-              <TextBlock Text="{i18nExt:Localize Key=MoveToFolder_ItemsMoveToSelectedFolder}" />
-            </Button>
-          </StackPanel>
-
-          <ListView ItemsSource="{x:Bind Folders, Mode=OneWay}"
-                    AllowDrop="True"
-                    Drop="ListView_Drop"
-                    DragEnter="ListView_DragEnter"
-                    SelectionMode="Single"
-                    x:Name="MoveToFolderTargetSelector"
-                    Padding="0 0 0 48"
-                    tkWinUI:ListViewExtensions.AlternateColor="{ThemeResource SystemBaseLowColor}"
-                    FlowDirection="RightToLeft">
-            <ListView.ItemTemplate>
-              <DataTemplate x:DataType="storage:StorageFolder">
-                <TextBlock Text="{x:Bind Name}" />
-              </DataTemplate>
-            </ListView.ItemTemplate>
-          </ListView>
-        </uwpControls:DockPanel>
-      </SplitView.Pane>
       <uwpControls:DockPanel>
 
         <Grid x:Name="SelectActionsContainer"
@@ -288,32 +253,17 @@
 
               <StackPanel Orientation="Horizontal"                          
                           Spacing="16">
-                <Button Content="{i18nExt:Localize Key=MoveToFolder_ToggleSiblingFoldersDisplay}"
-                        x:Name="ToggleDisplaySiblingFoldersButton"
-                        Command="{x:Bind ToggleSiblingFolderPaneDisplayCommand}"
-                        Visibility="{x:Bind _vm.IsFolderItemIsRawFolderAsVisible(_vm.CurrentFolderItem), Mode=OneWay}"
-                        ctwu:FrameworkElementExtensions.Cursor="Hand" />
                 <TextBlock Text="{x:Bind _vm.SelectedCountDisplayText, Mode=OneWay}"
                            VerticalAlignment="Center" />
               </StackPanel>
             </CommandBar.Content>
 
             <CommandBar.PrimaryCommands>
-              <AppBarButton x:Name="CreateFolderButton"
-                            Label="{i18nExt:Localize Key=CreateFolder}"
-                            Command="{x:Bind CreateFolderCommand}"
-                            AccessKey="B"
-                            Visibility="{x:Bind _vm.IsFolderItemIsRawFolderAsVisible(_vm.CurrentFolderItem), Mode=OneWay}"
-                            BorderThickness="1"
-                            BorderBrush="{ThemeResource SystemBaseLowColor}"
-                            ctwu:FrameworkElementExtensions.Cursor="Hand">
-                <AppBarButton.Icon>
-                  <SymbolIcon Symbol="Folder" />
-                </AppBarButton.Icon>
-                <AppBarButton.KeyboardAccelerators>
-                  <KeyboardAccelerator Key="B" />
-                </AppBarButton.KeyboardAccelerators>
-              </AppBarButton>
+            <AppBarButton Label="{i18nExt:Localize Key=MoveToFolder_OpenPicker}"
+                          Command="{x:Bind OpenMoveDestinationDialogCommand}"
+                          ctwu:FrameworkElementExtensions.Cursor="Hand">
+
+            </AppBarButton>
               <AppBarButton Label="{i18nExt:Localize Key=Favorite_AddItem}"                            
                             BorderThickness="1"                            
                             BorderBrush="{ThemeResource SystemBaseLowColor}"

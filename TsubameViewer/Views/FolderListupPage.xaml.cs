@@ -28,6 +28,7 @@ using TsubameViewer.Core.Models.Albam;
 using TsubameViewer.Core.Models.FolderItemListing;
 using TsubameViewer.Core.Models.ImageViewer.ImageSource;
 using TsubameViewer.Core.Models.Navigation;
+using TsubameViewer.Core.Models.SourceFolders;
 using TsubameViewer.Helpers;
 using TsubameViewer.Services;
 using TsubameViewer.Services.Navigation;
@@ -36,6 +37,7 @@ using TsubameViewer.ViewModels.Albam.Commands;
 using TsubameViewer.ViewModels.PageNavigation;
 using TsubameViewer.ViewModels.SourceFolders.Commands;
 using TsubameViewer.Views.Converters;
+using TsubameViewer.Views.Dialogs;
 using TsubameViewer.Views.Helpers;
 using Windows.Media.Playback;
 using Windows.Storage;
@@ -543,38 +545,6 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
         e.Data.Properties.Add("MyCustomDroppedItems", e.Items.ToList());
     }
 
-    async Task InitializeMoveToFolders(CancellationToken ct)
-    {
-        if (_vm.CurrentFolderItem == null) { return; }
-        if (Folders != null && Folders.Any()) { return; }
-
-        Folders = [];
-        //ToggleDisplaySiblingFoldersButton.IsEnabled = false;
-        if (_vm.CurrentFolderItem?.Item.StorageItem is StorageFolder parentFolder)
-        {
-            var folderQuery = parentFolder.CreateFolderQuery();
-            Folders.Add(parentFolder);
-            Folders.Add(null!);
-            await foreach (var folder in folderQuery.ToAsyncEnumerable().WithCancellation(ct))
-            {
-                ct.ThrowIfCancellationRequested();
-                if (!FolderSelectionSplitView.IsPaneOpen)
-                {
-                    await Task.Delay(250, ct);
-                }
-                Folders.Add(folder);
-
-                if (Folders.Count >= 1)
-                {
-                    //ToggleDisplaySiblingFoldersButton.IsEnabled = true;
-                }
-            }
-        }
-    }
-
-    [ObservableProperty]
-    ObservableCollection<StorageFolder>? _folders;
-
     internal static bool CanMoveItemsToFolder(StorageFolder targetFolder, IEnumerable<IStorageItemViewModel> items)
     {
         return items.All(item => item.Item.FlattenAlbamItemInnerImageSource() is not IArchiveEntryImageSource
@@ -582,12 +552,6 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
                 || MoveFolderToOhterFolderHelper.CanMove(sourceFolder, targetFolder)));
     }
 
-    bool CanMoveToFolderSelectedItems(StorageFolder? folder)
-    {
-        return folder != null;
-    }
-
-    [RelayCommand(CanExecute = nameof(CanMoveToFolderSelectedItems))]    
     async Task MoveToFolderSelectedItemsAsync(StorageFolder? hostFolder)
     {
         if (hostFolder == null) { return; }
@@ -610,84 +574,56 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
     }
 
     [RelayCommand]
-    void ToggleSiblingFolderPaneDisplay()
+    async Task OpenMoveDestinationDialogAsync()
     {
-        FolderSelectionSplitView.IsPaneOpen = !FolderSelectionSplitView.IsPaneOpen;
-        InitializeMoveToFolders(_navigationCt).FireAndForgetSafe();
+        if (_vm.Selection.SelectedItems.Count == 0) { return; }
+        var dialog = new FolderDestinationDialog(
+            Ioc.Default.GetRequiredService<SourceStorageItemsRepository>(),
+            _vm.CurrentFolderItem?.Item.StorageItem as StorageFolder,
+            _vm.LastMoveDestinationPath);
+        await dialog.InitializeAsync();
+        var result = await dialog.ShowAsync();
+        if (result is not (ContentDialogResult.Primary or ContentDialogResult.Secondary)
+            || dialog.SelectedFolder is not { } targetFolder)
+        {
+            return;
+        }
+
+        _vm.LastMoveDestinationPath = targetFolder.Path;
+        if (result == ContentDialogResult.Primary)
+        {
+            await MoveToFolderSelectedItemsAsync(targetFolder);
+        }
+        else
+        {
+            await CopySelectedItemsToAsync(targetFolder);
+        }
+    }
+
+    async Task CopySelectedItemsToAsync(StorageFolder targetFolder)
+    {
+        var items = _vm.Selection.SelectedItems.ToList();
+        if (items.Count == 0 || !CanMoveItemsToFolder(targetFolder, items)) { return; }
+
+        var writeAccessHelper = Ioc.Default.GetRequiredService<StorageWriteAccessHelper>();
+        foreach (var item in items)
+        {
+            if (!await writeAccessHelper.CopyItemAsync(item.Item.StorageItem, targetFolder, _navigationCt)) { return; }
+        }
+
+        _messenger.SendShowTextNotificationMessage(items.Count == 1
+            ? "MoveToFolder_CopyCompleted_Single".Translate(items[0].Name, targetFolder.Name)
+            : "MoveToFolder_CopyCompleted_Multi".Translate(items.Count, targetFolder.Name));
+
+        if (string.Equals(_vm.CurrentFolderItem?.Path, targetFolder.Path, StringComparison.OrdinalIgnoreCase))
+        {
+            _vm.RefreshPageCommand.Execute(null);
+        }
     }
 
     private void FoldersAdaptiveGridView_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
     {
 
-    }
-
-
-    private void ListView_DragEnter(object sender, DragEventArgs e)
-    {
-        var hostUI = (FrameworkElement)sender;
-        if (e.DataView.Properties.TryGetValue("MyCustomDroppedItems", out object itemsRaw) is false) { return; }
-        var items = (itemsRaw as List<object>);
-        if (items is null or { Count: 0 }) { return; }
-        var deferral = R3.Disposable.Create(e.GetDeferral(), deferral => deferral.Complete());
-        AsyncTaskErrorHandler.Handle((this, hostUI, e, deferral, items), static async (s) =>
-        {
-            var (_this, hostUI, e, deferral, items) = s;
-            using (deferral)
-            {
-                foreach (var item in items)
-                {
-                    if (item is not IStorageItemViewModel)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"処理できないドラッグされたアイテム: {item?.GetType().Name}");
-                        return;
-                    }
-                }
-
-                if (hostUI.DataContext is StorageFolder folderItem)
-                {
-                    if (!CanMoveItemsToFolder(folderItem, items.Cast<IStorageItemViewModel>()))
-                    {
-                        e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.None;
-                        return;
-                    }
-
-                    e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Move;
-                    e.DragUIOverride.Caption = "MoveToFolder_WithFolderName".Translate(folderItem.Name);
-                }
-            }
-        });
-    }
-
-    private void ListView_Drop(object sender, DragEventArgs e)
-    {
-        var hostUI = (FrameworkElement)sender;
-        if (e.DataView.Properties.TryGetValue("MyCustomDroppedItems", out object itemsRaw) is false) { return; }
-        var items = (itemsRaw as List<object>).ToList();
-        AsyncTaskErrorHandler.Handle((this, hostUI, e, items), static async (s) =>
-        {
-            var (_this, hostUI, e, items) = s;
-            if (items is null or { Count: 0 }) { return; }
-
-            if (hostUI.DataContext is StorageFolder hostFolder)
-            {
-                var sourceItems = items.Cast<IStorageItemViewModel>().ToList();
-                if (!CanMoveItemsToFolder(hostFolder, sourceItems)) { return; }
-
-                var messenger = Ioc.Default.GetRequiredService<IMessenger>();
-                messenger.SendShowTextNotificationMessage("MoveToFolder_Started_WithFolderName".Translate());
-                var storageItems = sourceItems.Select(x => x.Item.StorageItem).ToList();
-                if (!await _this.MoveItemsToAsync(hostFolder, storageItems, default)) { return; }
-                messenger.SendShowTextNotificationMessage(items.Count == 1
-                    ? "MoveToFolder_Completed_Single".Translate(((IStorageItemViewModel)items[0]).Name, hostFolder.Name)
-                    : "MoveToFolder_Completed_Multi".Translate(items.Count, hostFolder.Name));
-
-                foreach (var item in items.Cast<IStorageItemViewModel>())
-                {
-                    messenger.Send(new StorageItemNotFoundMessage(item.Path));
-                }
-            }
-
-        });
     }
 
 
@@ -1010,5 +946,4 @@ public sealed partial class FolderListupPage : Page, ITitlebarContentAware
     }
 
     #endregion
-
 }

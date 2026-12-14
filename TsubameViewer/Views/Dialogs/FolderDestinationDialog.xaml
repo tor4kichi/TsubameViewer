@@ -1,0 +1,88 @@
+﻿<ContentDialog
+    x:Class="TsubameViewer.Views.Dialogs.FolderDestinationDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:TsubameViewer.Views.Dialogs"
+    xmlns:i18nExt="using:I18NPortable.Xaml.Extensions"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="{i18nExt:Localize Key=MoveToFolder_SelectDestination}"
+    PrimaryButtonText="{i18nExt:Localize Key=MoveToFolder_MoveButton}"
+    SecondaryButtonText="{i18nExt:Localize Key=Copy}"
+    CloseButtonText="{i18nExt:Localize Key=Cancel}"
+    PrimaryButtonClick="Dialog_ButtonClick"
+    SecondaryButtonClick="Dialog_ButtonClick"
+  FullSizeDesired="True">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <TextBox x:Name="SearchBox"
+             Margin="0,0,0,12"
+             PlaceholderText="{i18nExt:Localize Key=MoveToFolder_SearchPlaceholder}"
+             TextChanged="SearchBox_TextChanged">
+      <TextBox.Header>
+        <TextBlock x:Name="CurrentFolderText"
+                   MaxWidth="600"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+      </TextBox.Header>
+    </TextBox>
+
+    <StackPanel Grid.Row="2"
+                Margin="0,0,0,12"
+                Orientation="Horizontal"
+                Spacing="8">
+      <Button x:Name="ParentFolderButton"
+              Click="ParentFolderButton_Click">
+        <SymbolIcon Symbol="Back" />
+      </Button>
+      <Button x:Name="RegisteredFoldersButton"
+              Click="RegisteredFoldersButton_Click"
+              >
+        <SymbolIcon Symbol="Home" />
+      </Button>
+      <Button x:Name="UseCurrentFolderButton"
+              Click="UseCurrentFolderButton_Click"
+              Content="{i18nExt:Localize Key=MoveToFolder_UseCurrentFolder}" />
+    </StackPanel>
+
+    <ListView x:Name="FolderListView"
+              ItemsSource="{x:Bind _visibleFolders}"
+              Grid.Row="3"
+              SelectionMode="Single"
+              SelectionChanged="FolderListView_SelectionChanged"
+              HorizontalContentAlignment="Stretch">
+      <ListView.ItemTemplate>
+        <DataTemplate x:DataType="local:FolderDestinationEntry">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock HorizontalAlignment="Stretch"
+                       VerticalAlignment="Center"
+                       Margin="0 0 8 0"
+                    Text="{x:Bind Name}" />
+            <Button Grid.Column="1"
+                    MinWidth="48"
+                    Click="OpenFolderButton_Click">
+              <SymbolIcon Symbol="Forward" />
+            </Button>
+          </Grid>
+        </DataTemplate>
+      </ListView.ItemTemplate>
+    </ListView>
+
+    <TextBlock x:Name="SelectedDestinationText"
+               Grid.Row="4"
+               Margin="0,12,0,0"
+               TextWrapping="Wrap" />
+  </Grid>
+</ContentDialog>

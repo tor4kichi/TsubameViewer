@@ -200,6 +200,8 @@ public sealed partial class FolderListupPageViewModel
 
     [ObservableProperty]
     StorageItemViewModel? _currentFolderItem;
+
+    public string? LastMoveDestinationPath { get; set; }
     
     public SelectionContext Selection { get; } = new SelectionContext();
 
