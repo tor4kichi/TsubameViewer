@@ -220,11 +220,11 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         {
             if (_vm.Selection.IsSelectionModeEnabled)
             {
-                _vm.Selection.EndSelection();
+                ClearSelection();
             }
             else
             {
-                _vm.Selection.StartSelection();                
+                StartSelection();
             }
 
             _vm.FileDeleteCommand.NotifyCanExecuteChanged();
@@ -653,26 +653,17 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
     {
         var prevSelectedItemIndex = _lastSelectedItemIndex;
         var lastSelectedItemsCount = _vm.Selection.SelectedItems.Count;
-        //if (prevSelectedItemIndex >= 0 
-        //    && Window.Current.CoreWindow.GetKeyState(Windows.System.VirtualKey.Shift) != CoreVirtualKeyStates.None
-        //    )
-        //{
-
-        //}
-        //else
+        if (itemVM.IsSelected)
         {
-            if (itemVM.IsSelected)
-            {
-                _vm.Selection.SelectedItems.Add(itemVM);
-            }
-            else
-            {
-                _vm.Selection.SelectedItems.Remove(itemVM);
-            }
-            _vm.Selection.ForceNotifySelectedItems();
-
-            _vm.FileDeleteCommand.NotifyCanExecuteChanged();
+            _vm.Selection.SelectedItems.Add(itemVM);
         }
+        else
+        {
+            _vm.Selection.SelectedItems.Remove(itemVM);
+        }
+        _vm.Selection.ForceNotifySelectedItems();
+
+        _vm.FileDeleteCommand.NotifyCanExecuteChanged();
 
         _lastSelectedItemIndex = _vm.FileItemsView.IndexOf(itemVM);
         if (lastSelectedItemsCount == 0 && _vm.Selection.SelectedItems.Count > 0)
@@ -775,7 +766,7 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
             _messenger.Send(new StroageItemMovedOrRenamedMessage(item.Path, sb.ToString()));
         }
 
-        _vm.Selection.SelectedItems.Clear();
+        ClearSelection();
     }
 
     [RelayCommand]

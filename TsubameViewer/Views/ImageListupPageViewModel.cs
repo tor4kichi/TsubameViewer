@@ -65,6 +65,21 @@ public sealed class SelectionContext : ObservableObject
         OnPropertyChanged(nameof(SelectedItems));
     }
 
+    public void RemoveSelectedItem(IStorageItemViewModel item)
+    {
+        item.IsSelected = false;
+        SelectedItems.Remove(item);
+    }
+
+    public void ClearSelectedItems()
+    {
+        foreach (var itemVM in SelectedItems)
+        {
+            itemVM.IsSelected = false;
+        }
+        SelectedItems.Clear();
+    }
+
     public void StartSelection()
     {
         IsSelectionModeEnabled = true;
@@ -73,11 +88,7 @@ public sealed class SelectionContext : ObservableObject
     public void EndSelection()
     {
         IsSelectionModeEnabled = false;
-        foreach (var itemVM in SelectedItems)
-        {
-            itemVM.IsSelected = false;
-        }
-        SelectedItems.Clear();        
+        ClearSelectedItems();
     }
 }
 
@@ -135,7 +146,7 @@ public sealed partial class ImageListupPageViewModel
         if (item != null)
         {
             ImageFileItems.Remove(item);
-            Selection.SelectedItems.Remove(item);            
+            Selection.RemoveSelectedItem(item);
             FileItemsView.Refresh();
             if (_imageCollectionContext is FolderImageCollectionContext imageCollection)
             {
