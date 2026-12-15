@@ -4,11 +4,13 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.DependencyInjection;
 using I18NPortable;
 using TsubameViewer.Core.Models.SourceFolders;
 using TsubameViewer.Helpers;
 using TsubameViewer.Services;
 using Windows.Storage;
+using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
@@ -150,6 +152,7 @@ public sealed partial class FolderDestinationDialog : ContentDialog
         CurrentFolderText.Text = _currentFolder?.Path ?? "MoveToFolder_SelectRegisteredFolder".Translate();
         ParentFolderButton.IsEnabled = CanNavigateToParent();
         RegisteredFoldersButton.IsEnabled = _currentFolder != null;
+        AddFolderInCurrentFolderButton.IsEnabled = _currentFolder != null;
         UseCurrentFolderButton.IsEnabled = _currentFolder != null || FolderListView.SelectedItem != null;
         RebuildBreadcrumbs();
         RefreshVisibleFolders();
@@ -342,6 +345,82 @@ public sealed partial class FolderDestinationDialog : ContentDialog
     }
 
     void DialogSurface_Tapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
+
+    void AddFolderInCurrentFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentFolder == null) { return; }
+
+        CreateFolderNameTextBox.Text = string.Empty;
+        CreateFolderErrorText.Visibility = Visibility.Collapsed;
+        CreateFolderButton.IsEnabled = false;
+    }
+
+    void CreateFolderFlyout_Opened(object sender, object e)
+    {
+        CreateFolderNameTextBox.Focus(FocusState.Programmatic);
+    }
+
+    void CancelCreateFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        CreateFolderFlyout.Hide();
+    }
+
+    void CreateFolderNameTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        CreateFolderButton.IsEnabled = !string.IsNullOrWhiteSpace(CreateFolderNameTextBox.Text);
+        CreateFolderErrorText.Visibility = Visibility.Collapsed;
+    }
+
+    void CreateFolderNameTextBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.OriginalKey != VirtualKey.Enter) { return; }
+        e.Handled = true;
+        if (CreateFolderButton.IsEnabled)
+        {
+            CreateFolderButton_Click(CreateFolderButton, new RoutedEventArgs());
+        }
+    }
+
+    async void CreateFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        var parentFolder = _currentFolder;
+        if (parentFolder == null) { return; }
+
+        var name = CreateFolderNameTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(name)) { return; }
+
+        AsyncTaskErrorHandler.Handle(async () =>
+        {
+            try
+            {
+                await parentFolder.GetFolderAsync(name);
+                CreateFolderErrorText.Visibility = Visibility.Visible;
+                return;
+            }
+            catch (FileNotFoundException)
+            {
+            }
+
+            StorageFolder? newFolder = null;
+            var writeAccessHelper = Ioc.Default.GetRequiredService<StorageWriteAccessHelper>();
+            var isCreated = await writeAccessHelper.RunWithAccessRetryAsync(
+                new[] { parentFolder.Path },
+                async () => newFolder = await parentFolder.CreateFolderAsync(name, CreationCollisionOption.FailIfExists),
+                async grants =>
+                {
+                    var writableFolder = await grants.GetFolderAsync(parentFolder.Path);
+                    newFolder = await writableFolder.CreateFolderAsync(name, CreationCollisionOption.FailIfExists);
+                });
+            if (!isCreated) { return; }
+            if (newFolder == null) { throw new InvalidOperationException("The folder was not created."); }
+
+            _selectedFolder = newFolder;
+            CreateFolderFlyout.Hide();
+            SearchBox.Text = string.Empty;
+            UpdateDestinationDisplay();
+            await LoadCurrentFolderAsync();
+        });
+    }
 }
 
 public sealed class FolderDestinationEntry

@@ -6,14 +6,28 @@
     xmlns:i18nExt="using:I18NPortable.Xaml.Extensions"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    mc:Ignorable="d"
-    Title="{i18nExt:Localize Key=MoveToFolder_SelectDestination}"
+               xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+               mc:Ignorable="d"
     PrimaryButtonText="{i18nExt:Localize Key=MoveToFolder_MoveButton}"
     SecondaryButtonText="{i18nExt:Localize Key=Copy}"
     CloseButtonText="{i18nExt:Localize Key=Cancel}"
     PrimaryButtonClick="Dialog_ButtonClick"
     SecondaryButtonClick="Dialog_ButtonClick"
+  PrimaryButtonStyle="{StaticResource AccentButtonStyle}"
   FullSizeDesired="True">
+
+  <ContentDialog.Title>
+    <controls:DockPanel>
+      <TextBlock Text="{i18nExt:Localize Key=MoveToFolder_SelectDestination}"
+                 controls:DockPanel.Dock="Left"
+                 VerticalAlignment="Center"/>
+
+      <Button x:Name="UseCurrentFolderButton"
+              Click="UseCurrentFolderButton_Click"
+              Content="{i18nExt:Localize Key=MoveToFolder_UseCurrentFolder}"
+              HorizontalAlignment="Right"/>
+    </controls:DockPanel>
+  </ContentDialog.Title>
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
@@ -48,9 +62,40 @@
               >
         <SymbolIcon Symbol="Home" />
       </Button>
-      <Button x:Name="UseCurrentFolderButton"
-              Click="UseCurrentFolderButton_Click"
-              Content="{i18nExt:Localize Key=MoveToFolder_UseCurrentFolder}" />
+      <Button x:Name="AddFolderInCurrentFolderButton"
+              Click="AddFolderInCurrentFolderButton_Click"
+              IsEnabled="False"
+              ToolTipService.ToolTip="{i18nExt:Localize Key=CreateFolder}">
+        <SymbolIcon Symbol="Add" />
+        <Button.Flyout>
+          <Flyout x:Name="CreateFolderFlyout"
+                  Placement="Bottom"
+                  Opened="CreateFolderFlyout_Opened">
+            <StackPanel Width="300"
+                        Spacing="8">
+              <TextBox x:Name="CreateFolderNameTextBox"
+                       AcceptsReturn="False"
+                       MaxLength="100"
+                       PlaceholderText="{i18nExt:Localize Key=CreateFolder_FolderNamePlaceholder}"
+                       KeyDown="CreateFolderNameTextBox_KeyDown"
+                       TextChanged="CreateFolderNameTextBox_TextChanged" />
+              <TextBlock x:Name="CreateFolderErrorText"
+                         Foreground="{ThemeResource SystemErrorTextColor}"
+                         Text="{i18nExt:Localize Key=CreateFolder_ExistFolderName}"
+                         Visibility="Collapsed" />
+              <StackPanel HorizontalAlignment="Right"
+                          Orientation="Horizontal"
+                          Spacing="8">
+                <Button x:Name="CreateFolderButton"
+                        Click="CreateFolderButton_Click"
+                        Content="{i18nExt:Localize Key=Create}"
+                        IsEnabled="False"
+                        Style="{StaticResource AccentButtonStyle}"/>
+              </StackPanel>
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
     </StackPanel>
 
     <ListView x:Name="FolderListView"
