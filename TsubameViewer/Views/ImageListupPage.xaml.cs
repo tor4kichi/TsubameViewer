@@ -530,12 +530,14 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
     }
 
     bool _isMiddleButtonPressed;
+    bool _isPrimaryButtonPressed;
     private void ImageListItem_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
         var fe = (FrameworkElement)sender;
         var ppp = e.GetCurrentPoint(null).Properties;
         //fe.CapturePointer(e.Pointer);
         _isMiddleButtonPressed = ppp.IsMiddleButtonPressed;
+        _isPrimaryButtonPressed = ppp.IsLeftButtonPressed;
     }
 
     private void ImageListItem_PointerReleased(object sender, PointerRoutedEventArgs e)
@@ -546,7 +548,11 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
 
     private void MyButton_Tapped(object sender, TappedRoutedEventArgs e)
     {        
+        if (e.Handled) { return; }
+        if (!_isPrimaryButtonPressed) { return; }
+
         var fe = (FrameworkElement)sender;
+        
         if (fe.DataContext is not IStorageItemViewModel itemVM) { return; }
         if (_vm.Selection.IsSelectionModeEnabled
             || ((uint)Window.Current.CoreWindow.GetKeyState(Windows.System.VirtualKey.Control) & 0x01) != 0)

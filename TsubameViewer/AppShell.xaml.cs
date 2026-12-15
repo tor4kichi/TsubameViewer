@@ -1743,9 +1743,9 @@ public sealed partial class AppShell : UserControl
             && args.CurrentPoint.Properties.IsXButton1Pressed
             )
         {
+            args.Handled = true;
             if (CanHandleBackRequest())
             {
-                args.Handled = true;
                 Debug.WriteLine("back navigated with Pointer Back pressed");
 
                 HandleBackRequestAsync().FireAndForgetSafe();
