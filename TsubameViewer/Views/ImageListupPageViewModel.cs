@@ -550,11 +550,6 @@ public sealed partial class ImageListupPageViewModel
                     if (selectionEnabled)
                     {
                         _messenger.Send(new MenuDisplayMessage(Visibility.Collapsed));
-                        _messenger.Register<BackNavigationRequestingMessage>(this, (r, m) =>
-                        {
-                            m.Value.IsHandled = true;
-                            Selection.EndSelection();
-                        });
                     }
                     else
                     {

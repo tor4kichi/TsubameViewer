@@ -143,6 +143,9 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
     void SelectedItems_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
         OpenMoveDestinationDialogCommand.NotifyCanExecuteChanged();
+        _vm.FileDeleteCommand.NotifyCanExecuteChanged();
+        _vm.FavoriteToggleCommand.NotifyCanExecuteChanged();
+        _vm.SaveImagesToArchiveCommand.NotifyCanExecuteChanged();
     }
 
     CancellationTokenSource? _manualCts;
@@ -173,8 +176,7 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
 
         _messenger.Unregister<StartMultiSelectionMessage>(this);
 
-        ClearSelection();
-
+        CleanupSelectionTracking();
         Debug.WriteLine($"Images RealizedItems: {_realizedItems.Count}");
 
         foreach (var element in _realizedItems.Keys.ToArray())
@@ -231,7 +233,7 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         {
             if (_vm.Selection.IsSelectionModeEnabled)
             {
-                ClearSelection();
+                CleanupSelectionTracking();
             }
             else
             {
@@ -700,7 +702,7 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
             _messenger.Register<BackNavigationRequestingMessage>(this, (r, m) =>
             {
                 m.Value.IsHandled = true;
-                ClearSelection();
+                CleanupSelectionTracking();
             });
         }
 
@@ -731,11 +733,15 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
         }        
     }
 
-    public void ClearSelection()
-    {        
+    public void CancelSelection()
+    {
+        _vm.Selection.ClearSelectedItems();
+    }
+
+    void CleanupSelectionTracking()
+    {
         _vm.Selection.EndSelection();
         _lastSelectedItemIndex = -1;
-        _messenger.Send(new MenuDisplayMessage(Visibility.Visible));
         _messenger.Unregister<BackNavigationRequestingMessage>(this);
         _messenger.Unregister<Core.Models.Albam.AlbamItemRemovedMessage>(this);
     }
@@ -776,7 +782,6 @@ public sealed partial class ImageListupPage : Page, ITitlebarContentAware
             _messenger.Send(new StroageItemMovedOrRenamedMessage(item.Path, sb.ToString()));
         }
 
-        ClearSelection();
     }
 
     bool CanOpenMoveDestinationDialog()

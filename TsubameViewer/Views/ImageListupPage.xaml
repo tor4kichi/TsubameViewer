@@ -602,7 +602,7 @@
 
             <StackPanel Orientation="Horizontal" Spacing="16">
               <Button Content="{i18nExt:Localize Key=Cancel}"
-                      Click="{x:Bind ClearSelection}"
+                      Click="{x:Bind CancelSelection}"
                       Background="Transparent"
                       Height="36"
                       ctwu:FrameworkElementExtensions.Cursor="Hand"
